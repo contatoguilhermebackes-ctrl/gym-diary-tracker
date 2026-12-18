@@ -386,11 +386,29 @@ const telas = {
 };
 
 function render() { app.innerHTML = telas[tela.nome](); }
+// Direção da entrada: abas deslizam para o lado da aba escolhida, telas mais fundas entram pela direita,
+// voltar entra pela esquerda, treino/seletor/resumo sobem.
+const ABAS = ['inicio', 'historico', 'progresso'], MODAIS = ['treino', 'escolher', 'criar-ex', 'resumo'];
+const NIVEL = { ver: 1, detalhe: 1, rotina: 2, treino: 2, escolher: 3, resumo: 3, 'criar-ex': 4 };
+function direcao(de, para) {
+  if (de === para) return 'fade';
+  if (ABAS.includes(de) && ABAS.includes(para)) return ABAS.indexOf(para) > ABAS.indexOf(de) ? 'dir' : 'esq';
+  if (MODAIS.includes(para) && !MODAIS.includes(de)) return 'cima';
+  if (MODAIS.includes(de) && !MODAIS.includes(para)) return 'fade';
+  const a = NIVEL[de] || 0, b = NIVEL[para] || 0;
+  return b > a ? 'dir' : b < a ? 'esq' : 'fade';
+}
 function ir(nome, extra) {
   if (nome === 'rotina' || nome === 'treino') editando = nome;
+  const de = tela.nome;
   tela = { nome, ...extra }; render(); scrollTo(0, 0);
-  app.classList.remove('anim'); void app.offsetWidth; app.classList.add('anim');
-  clearTimeout(ir.t); ir.t = setTimeout(() => app.classList.remove('anim'), 600);
+  app.className = ''; void app.offsetWidth; app.classList.add('anim', 'anim-' + direcao(de, nome));
+  clearTimeout(ir.t); ir.t = setTimeout(() => { app.className = ''; }, 600);
+}
+function fecharFolha() {
+  const v = app.querySelector('.veu:not(.saindo)');
+  if (!v) return;
+  v.classList.add('saindo'); setTimeout(() => v.remove(), 220);
 }
 function folha(html) {
   app.querySelector('.veu')?.remove();
@@ -443,6 +461,7 @@ const acoes = {
   'add-serie'(b, ei) {
     const l = alvo().exercicios[ei].series, u = l.at(-1);
     l.push({ ...novaSerie(), kg: u?.kg ?? '', reps: u?.reps ?? '' }); salvar(); render();
+    app.querySelector(`[data-ei="${ei}"][data-si="${l.length - 1}"]`)?.closest('tr').classList.add('nova');
   },
   nota(b, ei) { alvo().exercicios[ei].nota = ''; render(); document.querySelector(`textarea[data-ei="${ei}"]`)?.focus(); },
   mover(b, ei) {
@@ -582,7 +601,7 @@ const acoes = {
 app.addEventListener('click', e => {
   const b = e.target.closest('[data-acao]');
   if (!b) return;
-  if (!b.hasAttribute('data-manter')) app.querySelector('.veu')?.remove();
+  if (!b.hasAttribute('data-manter')) fecharFolha();
   acoes[b.dataset.acao]?.(b, +b.dataset.ei, +b.dataset.si);
 });
 

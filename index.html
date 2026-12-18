@@ -181,6 +181,23 @@
   #app.anim > :not(.abas):not(.veu):not(.flutuante):not(#descanso) { animation: surge .35s cubic-bezier(.2, .9, .3, 1) both; }
   #app.anim > .card { animation-delay: calc(var(--i, 0) * 50ms + 80ms); }
   @keyframes surge { from { opacity: 0; transform: translateY(12px); } }
+  #app.anim-dir > :not(.abas):not(.veu):not(.flutuante):not(#descanso) { animation-name: daDireita; }
+  #app.anim-esq > :not(.abas):not(.veu):not(.flutuante):not(#descanso) { animation-name: daEsquerda; }
+  #app.anim-cima > :not(.abas):not(.veu):not(.flutuante):not(#descanso) { animation-name: deBaixo; }
+  #app.anim-fade > :not(.abas):not(.veu):not(.flutuante):not(#descanso) { animation-name: aparece; animation-duration: .25s; }
+  @keyframes daDireita { from { opacity: 0; transform: translateX(28px); } }
+  @keyframes daEsquerda { from { opacity: 0; transform: translateX(-28px); } }
+  @keyframes deBaixo { from { opacity: 0; transform: translateY(36px); } }
+  /* aba escolhida: pílula cresce */
+  #app.anim .abas .ativo { animation: pilula .35s var(--mola); }
+  @keyframes pilula { from { transform: scale(.8); opacity: .4; } }
+  /* folha descendo ao fechar (fecharFolha) */
+  .veu.saindo { animation: some .22s ease forwards; pointer-events: none; }
+  .veu.saindo .folha { animation: desce .22s ease-in forwards; }
+  @keyframes some { to { opacity: 0; } }
+  @keyframes desce { to { transform: translateY(100%); } }
+  /* série recém-adicionada */
+  tr.nova td { animation: surge .3s cubic-bezier(.2, .9, .3, 1) both; }
   /* Liquid glass só em ícones/controles clicáveis: vidro translúcido, reflexo discreto, sem brilho colorido */
   .abas, .icone, .mais, .chip, .serie, .check, .segmentos:not(.largo) button:not(.ativo), #descanso button {
     --vidro: linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .02) 55%, rgba(255, 255, 255, .05));
