@@ -89,7 +89,7 @@ function notificar(texto) {
   document.getElementById('avisos').append(el);
   setTimeout(() => el.remove(), 4000);
   if (window.Notification?.permission === 'granted') {
-    navigator.serviceWorker?.ready.then(r => r.showNotification('Treino', { body: texto, icon: 'icon-180.png' })).catch(() => {});
+    navigator.serviceWorker?.ready.then(r => r.showNotification('GDT', { body: texto, icon: 'gdt-180.png' })).catch(() => {});
   }
 }
 function pedirPermissao() { // só a partir de um toque
@@ -105,8 +105,11 @@ function grafico(pontos, campo, vazio = 'Faça pelo menos 2 treinos para ver o g
   const y = v => max === min ? H / 2 : H - PB - (v - min) / (max - min) * (H - PB - P);
   const linha = pontos.map((p, i) => `${x(i)},${y(p[campo])}`).join(' ');
   return `<svg class="grafico" viewBox="0 0 ${W} ${H}" role="img" aria-label="Mínimo ${fmt(min)}, máximo ${fmt(max)}">
-    <polyline points="${linha}" fill="none" stroke="var(--destaque)" stroke-width="2"/>
-    ${pontos.map((p, i) => `<circle cx="${x(i)}" cy="${y(p[campo])}" r="3" fill="var(--destaque)"/>`).join('')}
+    <defs><linearGradient id="g-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--destaque)" stop-opacity=".35"/>
+      <stop offset="1" stop-color="var(--destaque)" stop-opacity="0"/></linearGradient></defs>
+    <polygon points="${x(0)},${H - PB} ${linha} ${x(pontos.length - 1)},${H - PB}" fill="url(#g-area)"/>
+    <polyline class="traco" pathLength="1" points="${linha}" fill="none" stroke="var(--destaque)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    ${pontos.map((p, i) => `<circle cx="${x(i)}" cy="${y(p[campo])}" r="3.5" fill="var(--bg)" stroke="var(--destaque)" stroke-width="2"/>`).join('')}
     <text x="${P}" y="12">${fmt(max)}</text>
     <text x="${P}" y="${H - PB + 14}">${fmt(min)}</text>
     <text x="${P}" y="${H - 2}">${dataCurta(pontos[0].data)}</text>
@@ -166,7 +169,7 @@ const barras = lista => lista.map(m => `<div class="barra-m"><span>${esc(m.muscu
 
 function textoSemana(s) {
   const ds = s.atual.series - s.passada.series, dv = s.atual.volume - s.passada.volume;
-  return ds > 0 ? `Semana: +${ds} séries vs semana passada` : `Semana: +${fmt(dv)} kg de volume vs semana passada`;
+  return ds > 0 ? `Semana: +${ds} série${ds === 1 ? "" : "s"} vs semana passada` : `Semana: +${fmt(dv)} kg de volume vs semana passada`;
 }
 
 function folhaRelogio() {
@@ -209,14 +212,14 @@ const telas = {
   inicio() {
     const a = estado.atual;
     const cards = estado.rotinas.map((r, i) => `
-      <div class="card rotina">
+      <div class="card rotina" style="--i:${i}">
         <button class="corpo" data-acao="ver" data-i="${i}"><b>${esc(r.nome)}</b>
           <span>${r.exercicios.map(e => esc(e.nome)).join(', ')}</span></button>
         <button class="mais" data-acao="menu-rotina" data-i="${i}" aria-label="Opções da rotina">${I.mais}</button>
         <button class="primario" data-acao="usar-rotina" data-i="${i}">Começar rotina</button>
       </div>`).join('');
     return `
-      <header class="topo-grande"><h1>Treino</h1></header>
+      <header class="topo-grande"><div class="marca"><span class="logo">${I.halter}</span>GDT<small>Gym Diary Tracker</small></div><h1>Treino</h1></header>
       ${a ? `<button class="andamento" data-acao="continuar"><span>Treino em andamento · <b id="cronometro">${tempo(Date.now() - a.inicio)}</b></span>
         <span class="destaque">Retomar ›</span></button>` : ''}
       <button class="bloco" data-acao="iniciar">${I.somar} Iniciar treino vazio</button>
@@ -319,8 +322,8 @@ const telas = {
       </tbody></table>` : ''}
       <h2>Semana</h2>
       <table class="comp"><tbody>
-        <tr><td>Esta semana</td><td>${semana.atual.series} séries</td><td>${kg(semana.atual.volume)}</td></tr>
-        <tr><td>Semana passada</td><td>${semana.passada.series} séries</td><td>${kg(semana.passada.volume)}</td></tr>
+        <tr><td>Esta semana</td><td>${semana.atual.series} série${semana.atual.series === 1 ? "" : "s"}</td><td>${kg(semana.atual.volume)}</td></tr>
+        <tr><td>Semana passada</td><td>${semana.passada.series} série${semana.passada.series === 1 ? "" : "s"}</td><td>${kg(semana.passada.volume)}</td></tr>
       </tbody></table>
       <h2>Grupos musculares</h2>${barras(divisaoMuscular(t, info))}
       <button class="primario" data-acao="aba" data-t="inicio">Concluir</button>`;
@@ -364,7 +367,7 @@ const telas = {
     const pts = nome ? historicoExercicio(ts, nome) : [];
     const notif = !N ? '<p class="fraco">Para receber notificações de recordes, adicione o app à Tela de Início (Compartilhar › Adicionar à Tela de Início).</p>'
       : N.permission === 'granted' ? '<p class="fraco">Notificações de recordes ativadas.</p>'
-      : N.permission === 'denied' ? '<p class="fraco">Notificações bloqueadas. Libere em Ajustes › Notificações › Treino.</p>'
+      : N.permission === 'denied' ? '<p class="fraco">Notificações bloqueadas. Libere em Ajustes › Notificações › GDT.</p>'
       : '<button class="secundario" data-acao="permitir">Ativar notificações de recordes</button>';
     return `
       <header class="topo-grande"><h1>Progresso</h1></header>
@@ -386,6 +389,8 @@ function render() { app.innerHTML = telas[tela.nome](); }
 function ir(nome, extra) {
   if (nome === 'rotina' || nome === 'treino') editando = nome;
   tela = { nome, ...extra }; render(); scrollTo(0, 0);
+  app.classList.remove('anim'); void app.offsetWidth; app.classList.add('anim');
+  clearTimeout(ir.t); ir.t = setTimeout(() => app.classList.remove('anim'), 600);
 }
 function folha(html) {
   app.querySelector('.veu')?.remove();
@@ -490,6 +495,7 @@ const acoes = {
       for (const e of recordesDaSerie(estado.recordes, a, ei, si)) notificar(`🏆 ${textoRecorde(e)}`);
     }
     salvar(); render();
+    if (s.feita) app.querySelector(`.check[data-ei="${ei}"][data-si="${si}"]`)?.classList.add('pop');
   },
   'copiar-ant'(b, ei, si) {
     const ex = estado.atual.exercicios[ei], p = seriesAnteriores(estado.treinos, ex.nome, estado.atual.rotina)[si];

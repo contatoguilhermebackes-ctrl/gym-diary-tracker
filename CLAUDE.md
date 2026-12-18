@@ -1,4 +1,4 @@
-# Treino — contexto do projeto
+# GDT (Gym Diary Tracker) — contexto do projeto
 
 App pessoal de controle de treinos (exercícios, séries, kg, repetições) para o iPhone do usuário. Fluxo de rotinas e treino inspirado no Hevy a pedido do usuário (ele paga o Hevy e quer o mesmo fluxo), mas com nome, ícone e cores próprios — sem marca, logo, selo "PRO", ícones ou ilustrações de exercício do Hevy (no lugar, círculo com a sigla do músculo).
 
@@ -21,7 +21,7 @@ O usuário usa Windows (sem Mac/Xcode) e não quer publicar na App Store. Opçõ
 - `exercicios.js` — banco de exercícios (`MUSCULOS`, `EQUIPAMENTOS`, `EXERCICIOS` = `{ nome, equipamento, musculo, secundarios }`), nomes genéricos em pt-BR.
 - `test.js` — testes com `node:assert`; rodar `node test.js` (espera `ok`).
 - `sw.js` — service worker: responde do cache e atualiza em segundo plano; apaga caches antigos ao ativar. Ao adicionar arquivos, incluir em `ARQUIVOS`; trocar `CACHE` para forçar atualização.
-- `manifest.webmanifest`, `icon-180.png`, `icon-512.png` (ícone de halter gerado via System.Drawing).
+- `manifest.webmanifest`, `gdt-180.png`, `gdt-512.png` (ícone: halter branco em gradiente azul→violeta, gerado com Pillow; nome trocado para forçar o iPhone a buscar de novo).
 
 ## Dados (`localStorage`, chave `treino-v1`)
 ```
@@ -56,3 +56,10 @@ O usuário usa Windows (sem Mac/Xcode) e não quer publicar na App Store. Opçõ
 
 ## Fora do escopo por enquanto
 Superséries, faixa de reps (8–12), pastas de rotinas, exercícios de tempo/distância, atualizar a rotina com os valores do treino, salvar treino livre como rotina, seção Explorar.
+
+## Visual (dez/2026)
+- Nome no iPhone: GDT (`apple-mobile-web-app-title`, `short_name`). Ícone `gdt-*.png` (nome novo para o iOS não reaproveitar o antigo; o ícone só muda se remover e adicionar de novo à Tela de Início — exportar backup antes, porque remover apaga os dados).
+- Tema escuro com gradiente azul→violeta (`--grad`), botões/campos em pílula, barra de abas flutuante com blur.
+- Animações: entrada de tela só ao trocar de tela (`ir()` põe `.anim` em `#app` por 600 ms; `render()` comum não anima para não piscar), ✓ com `pop`, folhas sobem, gráficos desenham a linha, barras de músculo crescem. `prefers-reduced-motion` desliga tudo.
+- Base de exercícios: versões máquina/Smith adicionadas para os exercícios livres que não tinham (bloco no fim de `exercicios.js`).
+
