@@ -1,6 +1,6 @@
 # Treino — contexto do projeto
 
-App pessoal de controle de treinos (exercícios, séries, kg, repetições) para o iPhone do usuário. Inspirado no gênero de apps como o Hevy, mas com nome, ícone e visual próprios — não copiar marca nem UI de app existente.
+App pessoal de controle de treinos (exercícios, séries, kg, repetições) para o iPhone do usuário. Fluxo de rotinas e treino inspirado no Hevy a pedido do usuário (ele paga o Hevy e quer o mesmo fluxo), mas com nome, ícone e cores próprios — sem marca, logo, selo "PRO", ícones ou ilustrações de exercício do Hevy (no lugar, círculo com a sigla do músculo).
 
 ## Por que PWA
 O usuário usa Windows (sem Mac/Xcode) e não quer publicar na App Store. Opções avaliadas:
@@ -15,29 +15,44 @@ O usuário usa Windows (sem Mac/Xcode) e não quer publicar na App Store. Opçõ
 - `gh` instalado em `C:\Program Files\GitHub CLI\gh.exe`, já autenticado. Criar repositório público pelo Claude foi bloqueado pelo classificador de permissões; o usuário rodou os comandos manualmente.
 
 ## Arquivos
-- `index.html` — shell, CSS inline (tema escuro, safe-area do iPhone, inputs 16px para evitar zoom no iOS).
-- `app.js` — telas (`inicio`, `historico`, `treino`, `escolher`, `rotina`, `progresso`, `detalhe`), ações por delegação de eventos (`data-acao`), estado em `localStorage` na chave `treino-v1` (`treinos`, `atual`, `custom`, `rotinas`, `descanso`). `carregar()` mescla com `novo()`, então campos novos ganham padrão sem migração.
-- `logic.js` — regras puras: `EXERCICIOS`, `novaSerie`, `treinoDaRotina`, `exerciciosFeitos`, `historicoExercicio`, `volume`, `seriesAnteriores`, `finalizar`.
+- `index.html` — shell, CSS inline (tema escuro, safe-area do iPhone, inputs/selects 16px para evitar zoom no iOS), `#avisos` (banners de recorde fora do `#app`).
+- `app.js` — telas (`inicio`, `ver` = detalhe da rotina, `rotina` = editor, `escolher` = seletor de exercícios, `criar-ex`, `treino`, `resumo`, `historico`, `detalhe`, `progresso`), abas Treino/Histórico/Progresso, folhas (menus ⋯, tipo de série, relógio) inseridas no DOM sem re-render, ações por delegação (`data-acao`; `data-manter` = não fecha a folha). `editando` diz se os blocos de exercício escrevem no `rascunho` da rotina ou no `estado.atual`.
+- `logic.js` — regras puras: migração, poda de 90 dias, tipos/numeração de série, recordes, evolução por exercício e por semana, divisão muscular, agregações dos gráficos.
+- `exercicios.js` — banco de exercícios (`MUSCULOS`, `EQUIPAMENTOS`, `EXERCICIOS` = `{ nome, equipamento, musculo, secundarios }`), nomes genéricos em pt-BR.
 - `test.js` — testes com `node:assert`; rodar `node test.js` (espera `ok`).
-- `sw.js` — service worker: responde do cache e atualiza em segundo plano. Ao adicionar arquivos, incluir em `ARQUIVOS`; trocar `CACHE` se precisar forçar atualização.
+- `sw.js` — service worker: responde do cache e atualiza em segundo plano; apaga caches antigos ao ativar. Ao adicionar arquivos, incluir em `ARQUIVOS`; trocar `CACHE` para forçar atualização.
 - `manifest.webmanifest`, `icon-180.png`, `icon-512.png` (ícone de halter gerado via System.Drawing).
 
+## Dados (`localStorage`, chave `treino-v1`)
+```
+{ treinos: [{ inicio, fim, rotina, nRecordes, exercicios: [{ nome, descanso, nota, series: [{ kg, reps, feita, tipo }] }] }],
+  atual: mesmo formato + descansoFim | null,
+  rotinas: [{ nome, exercicios: [{ nome, descanso (s, 0 = padrão), nota, series: [{ kg, reps, tipo }] }] }],
+  custom: [{ nome, equipamento, musculo, secundarios }],
+  recordes: { [nome]: { maxKg, repsPorKg: { kg: reps }, melhorVolumeSerie, melhor1RM, melhorVolumeTreino, maxReps, repsTreino } },
+  descanso: 90 }
+```
+- `tipo`: `normal` | `aquecimento` (W) | `falha` (F) | `drop` (D). kg/reps ficam como texto digitado; `num()` aceita vírgula.
+- `carregar()` passa tudo por `migrar()` (idempotente): rotina antiga `series: <número>` vira N séries vazias; série sem `tipo` vira `normal`; `custom` em texto vira objeto; nomes do histórico fora do banco viram exercício próprio (músculo "Outro"); `recordes` ausente é reconstruído do histórico inteiro antes da poda. Se a leitura falhar, o texto original é guardado em `treino-v1-erro-<data>`.
+- Treino vinculado à rotina pelo nome; renomear a rotina atualiza o histórico.
+
 ## Comportamento
-- Tela inicial: escolher rotina para começar, criar/editar rotinas, treino livre, botões Histórico e Progresso.
-- Rotina = nome + exercícios com nº de séries; começar uma rotina gera o treino com séries vazias.
-- Treino ativo com cronômetro; exercícios da lista padrão ou criados pelo usuário (`estado.custom`).
-- Coluna "Anterior" mostra a série do último treino com o mesmo exercício; marcar ✓ com campo vazio copia o valor anterior.
-- Marcar ✓ inicia o timer de descanso (barra fixa embaixo, padrão 90s). ±15s ajusta o timer atual e também vira o novo padrão (`estado.descanso`, mínimo 15s). Bip via Web Audio ao zerar.
-- × apaga uma série (pede confirmação se tiver valores).
-- Finalizar salva só séries marcadas como feitas.
-- Histórico com rotina, duração e volume; apagar treino; backup (exportar via share sheet no iOS / importar JSON).
-- Progresso: por exercício, gráficos SVG de carga máxima e volume por treino, e recorde.
+- Início (aba Treino): banner de treino em andamento, "Iniciar treino vazio", "Nova rotina", "Minhas rotinas (N)" com cartões (lista de exercícios, "Começar rotina", ⋯ editar/duplicar/apagar). Tocar no cartão abre o detalhe da rotina: gráfico dos últimos 3 meses (Volume/Repetições/Duração, um ponto por treino da rotina) e séries da última execução (ou do modelo).
+- Editor de rotina: Salvar só com título + 1 exercício; por exercício: ⋯ (substituir, mover, remover), Descanso (padrão ou 30s a 5min), Nota, séries KG/REPS; tocar no número da série escolhe o tipo ou remove.
+- Seletor: busca sem acento, filtros de equipamento e músculo, recentes no topo, seleção múltipla; "Criar" cadastra exercício próprio.
+- Treino ativo: Duração, Volume, Séries e "Faltam N exercícios" (completo = todas as séries marcadas). ANTERIOR = mesma posição da última vez desta rotina (senão de qualquer treino); tocar copia; ✓ com campo vazio copia. Valores do modelo da rotina vêm preenchidos.
+- ✓ inicia o descanso do exercício (ou o padrão global), exceto se a próxima série for drop. Barra embaixo com −15s/+15s (também mudam o padrão global, mínimo 15s)/Pular; bip ao zerar. Botão de relógio: Timer (±15s, Iniciar) e Cronômetro.
+- Recordes: aquecimento nunca conta (nem volume, nem séries, nem músculos). Ao marcar uma série que bate carga máxima, mais reps num kg já feito ou (peso corporal) mais reps numa série, aparece banner e notificação do sistema se permitida. A primeira vez de um exercício não é recorde. Recordes só são gravados ao concluir (desmarcar não deixa recorde falso).
+- Concluir exige 1 série marcada, salva só as marcadas e mostra o resumo: duração, volume, séries, recordes; "O que você evoluiu" (recordes, exercícios com mais carga máx./volume — ou reps no peso corporal — que a última vez, semana acima da anterior); "Sem evolução"; comparação com a última execução da rotina (▲▼ volume, reps, duração); semana atual × passada (segunda a domingo); grupos musculares (principal = 1 série, secundário = 0,5, em %). Notifica quando a semana passa a anterior em séries ou volume.
+- Histórico guarda só 90 dias (poda ao carregar e ao concluir); recordes ficam em `estado.recordes`. Detalhe do treino com séries e grupos musculares; apagar; backup (exportar via share sheet no iOS / importar JSON, que também passa por `migrar`).
+- Progresso: volume e reps por semana, duração por treino; por exercício, recordes, tabela de mais reps por carga e gráficos (carga máx., 1RM Epley, volume; reps no peso corporal). Botão para pedir permissão de notificação (pedida também ao começar um treino).
 
 ## Limitações conhecidas
 - Dados só no aparelho; apagar o app da tela de início apaga os dados — exportar backup.
 - Atualização aparece no iPhone só na segunda abertura após o push (cache do service worker).
-- Bip do descanso só toca com o app aberto na tela (sem push server não há notificação com tela bloqueada) e pode ser silenciado pela chave de silencioso do iPhone.
-- Não testado em iPhone real ainda; telas conferidas por screenshot no Edge headless (390×844).
+- Sem servidor de push: bip e notificações só com o app aberto. `Notification` só existe com o app instalado na Tela de Início (iOS 16.4+); no Safari comum só aparece o banner interno.
+- Bip pode ser silenciado pela chave de silencioso do iPhone.
+- Não testado em iPhone real; telas conferidas no navegador embutido (390×844). Registro do service worker não pôde ser testado nesse ambiente.
 
 ## Fora do escopo por enquanto
-Reordenar exercícios na rotina, descanso por exercício, salvar treino livre como rotina.
+Superséries, faixa de reps (8–12), pastas de rotinas, exercícios de tempo/distância, atualizar a rotina com os valores do treino, salvar treino livre como rotina, seção Explorar.
