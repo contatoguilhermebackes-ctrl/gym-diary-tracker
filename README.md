@@ -51,3 +51,5 @@ Para rodar localmente, sirva a pasta com qualquer servidor estático, por exempl
 ## Licença
 
 [MIT](LICENSE) © 2026 Guilherme B. Almeida
+
+A licença MIT existe só para garantir que qualquer pessoa possa usar, copiar, modificar e distribuir este repositório livremente. O app é fornecido "como está", sem garantia de nenhum tipo. O autor não se responsabiliza por perda, vazamento ou uso indevido de dados de quem usar o app, nem por cópias, versões modificadas ou vendas deste código feitas por terceiros, por qualquer motivo.
