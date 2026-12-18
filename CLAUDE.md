@@ -9,8 +9,8 @@ O usuário usa Windows (sem Mac/Xcode) e não quer publicar na App Store. Opçõ
 - **PWA (escolhido):** instalado via Safari > Compartilhar > "Adicionar à Tela de Início". Sem conta Apple, não expira.
 
 ## Hospedagem
-- Repositório público: https://github.com/contatoguilhermebackes-ctrl/treino (público é exigência do Pages grátis; só o código fica visível).
-- GitHub Pages, branch `main`, raiz `/`: https://contatoguilhermebackes-ctrl.github.io/treino/
+- Repositório público: https://github.com/contatoguilhermebackes-ctrl/gym-diary-tracker (público é exigência do Pages grátis; só o código fica visível).
+- GitHub Pages, branch `main`, raiz `/`: https://contatoguilhermebackes-ctrl.github.io/gym-diary-tracker/
 - Deploy = `git push`; Pages atualiza em ~1 min.
 - `gh` instalado em `C:\Program Files\GitHub CLI\gh.exe`, já autenticado. Criar repositório público pelo Claude foi bloqueado pelo classificador de permissões; o usuário rodou os comandos manualmente.
 

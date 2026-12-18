@@ -4,7 +4,7 @@
 
 GDT é um diário de treinos para iPhone: rotinas, séries, carga, repetições, timer de descanso, recordes e gráficos de progresso. Roda como PWA (app da web instalado na Tela de Início), sem App Store, sem conta e sem anúncios.
 
-**Abrir:** https://contatoguilhermebackes-ctrl.github.io/treino/
+**Abrir:** https://contatoguilhermebackes-ctrl.github.io/gym-diary-tracker/
 
 ## Instalar no iPhone
 
@@ -47,3 +47,7 @@ test.js             testes: node test.js
 ```
 
 Para rodar localmente, sirva a pasta com qualquer servidor estático, por exemplo `python -m http.server`, e abra `http://localhost:8000`.
+
+## Licença
+
+[MIT](LICENSE) © 2026 Guilherme B. Almeida
