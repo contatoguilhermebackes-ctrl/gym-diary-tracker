@@ -63,3 +63,4 @@ Superséries, faixa de reps (8–12), pastas de rotinas, exercícios de tempo/di
 - Animações: entrada de tela só ao trocar de tela (`ir()` põe `.anim` em `#app` por 600 ms; `render()` comum não anima para não piscar), ✓ com `pop`, folhas sobem, gráficos desenham a linha, barras de músculo crescem. `prefers-reduced-motion` desliga tudo.
 - Base de exercícios: versões máquina/Smith adicionadas para os exercícios livres que não tinham (bloco no fim de `exercicios.js`).
 
+- Modo app no iPhone (Tela de Início, sem barras do Safari): áreas seguras em `--sat`/`--sab` (env()); `body::before` cobre a faixa da barra de status; cabeçalhos fixos usam `top: var(--sat)`; barras flutuantes (abas, descanso, botão do seletor) em `bottom: var(--base)`, que fica 14px acima do fim da área segura de baixo. Para simular no navegador: `document.documentElement.style.setProperty('--sat','59px')` e `--sab` `34px` (iPhone 15/16).

@@ -14,22 +14,27 @@
 <style>
   :root { --bg: #0a0b10; --card: #15171e; --card2: #1e212b; --linha: rgba(255, 255, 255, .08); --texto: #f4f5f8; --fraco: #8d93a1;
           --destaque: #5b7cff; --grad: linear-gradient(135deg, #3b7bff, #8b5cff); --ok: #2fd27a; --perigo: #ff5a6a;
-          --mola: cubic-bezier(.34, 1.56, .64, 1); color-scheme: dark; }
+          --mola: cubic-bezier(.34, 1.56, .64, 1); color-scheme: dark;
+          /* áreas do notch e da barra de início do iPhone (em variável para dar para simular no navegador) */
+          --sat: env(safe-area-inset-top); --sab: env(safe-area-inset-bottom);
+          --base: max(10px, calc(var(--sab) - 14px)); } /* barras flutuantes ficam sobre a faixa da barra de início, como nos apps nativos */
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--texto); font: 16px/1.4 -apple-system, system-ui, sans-serif;
-         padding: env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 24px); -webkit-font-smoothing: antialiased; }
-  main { padding-bottom: 110px; }
+         padding: var(--sat) 16px 0; -webkit-font-smoothing: antialiased; }
+  main { padding-bottom: calc(var(--base) + 96px); }
+  /* faixa da barra de status: sem ela o conteúdo rolado aparece por baixo do relógio no modo app */
+  body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--sat); z-index: 9;
+                 background: rgba(10, 11, 16, .82); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
   header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; min-height: 56px;
            position: sticky; top: 0; z-index: 2; margin: 0 -16px; padding: 0 16px;
            background: rgba(10, 11, 16, .78); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); }
   /* sticky com top 0 ficaria embaixo da barra de status do iPhone */
-  header:not(.topo-grande) { padding-top: env(safe-area-inset-top); margin-top: calc(-1 * env(safe-area-inset-top));
-    min-height: calc(56px + env(safe-area-inset-top)); }
+  header:not(.topo-grande) { top: var(--sat); }
   header > :first-child { justify-self: start; } header > :last-child { justify-self: end; }
   header.topo-grande { display: block; position: static; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   header.topo-grande > * { justify-self: start; } header.topo-grande h1 { font-size: 32px; font-weight: 800; letter-spacing: -.5px; padding-top: 4px; }
-  .marca { display: flex; align-items: center; gap: 8px; padding-top: 14px; font-weight: 800; letter-spacing: .5px; }
+  .marca { display: flex; align-items: center; gap: 8px; padding-top: 18px; font-weight: 800; letter-spacing: .5px; }
   .marca small { color: var(--fraco); font-weight: 500; font-size: 13px; letter-spacing: 0; }
   .logo { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 10px; background: var(--grad); }
   .logo .i { width: 18px; height: 18px; stroke-width: 2.6; transform: rotate(-35deg); }
@@ -112,7 +117,7 @@
   .stats b { white-space: nowrap; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .stats.rec { grid-template-columns: 1fr 1fr; border: 0; gap: 8px; }
   .stats.rec div { background: var(--card); border: 1px solid var(--linha); padding: 12px 14px; border-radius: 18px; }
-  .abas { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 10px); z-index: 3;
+  .abas { position: fixed; left: 50%; transform: translateX(-50%); bottom: var(--base); z-index: 3;
           display: flex; gap: 4px; padding: 6px; border-radius: 999px; background: rgba(28, 30, 40, .72); border: 1px solid rgba(255, 255, 255, .1);
           -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
   .abas button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 18px; background: none;
@@ -121,7 +126,7 @@
   .veu { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; background: rgba(0, 0, 0, .55);
          -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); animation: aparece .2s ease; }
   .folha { width: 100%; max-height: 85vh; overflow: auto; background: var(--card); border-radius: 28px 28px 0 0; border-top: 1px solid var(--linha);
-           padding: 8px 16px calc(env(safe-area-inset-bottom) + 16px); animation: sobe .32s cubic-bezier(.2, .9, .3, 1); }
+           padding: 8px 16px calc(var(--sab) + 16px); animation: sobe .32s cubic-bezier(.2, .9, .3, 1); }
   .folha::before { content: ''; display: block; width: 40px; height: 5px; margin: 0 auto 10px; border-radius: 3px; background: rgba(255, 255, 255, .2); }
   @keyframes aparece { from { opacity: 0; } }
   @keyframes sobe { from { transform: translateY(100%); } }
@@ -146,7 +151,7 @@
   .item-ex small { color: var(--fraco); font-size: 14px; }
   .item-ex.sel { background: rgba(91, 124, 255, .14); }
   .item-ex.sel .ico { background: var(--grad); color: #fff; border-color: transparent; }
-  .flutuante { position: fixed; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 12px); width: auto; margin: 0; z-index: 3;
+  .flutuante { position: fixed; left: 16px; right: 16px; bottom: var(--base); width: auto; margin: 0; z-index: 3;
                animation: sobe .3s cubic-bezier(.2, .9, .3, 1); }
   .titulo-linha { display: flex; justify-content: space-between; align-items: baseline; }
   .titulo-linha h2 { color: var(--texto); font-size: 21px; text-transform: none; letter-spacing: -.2px; }
@@ -157,12 +162,12 @@
   .trilho { height: 10px; background: var(--card2); border-radius: 5px; overflow: hidden; }
   .trilho i { display: block; height: 100%; background: var(--grad); border-radius: 5px; transform-origin: left; animation: cresce .8s cubic-bezier(.2, .9, .3, 1) both; }
   @keyframes cresce { from { transform: scaleX(0); } }
-  #descanso { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 10px); z-index: 4; display: flex; align-items: center; gap: 8px;
+  #descanso { position: fixed; left: 12px; right: 12px; bottom: var(--base); z-index: 4; display: flex; align-items: center; gap: 8px;
               padding: 10px 10px 10px 18px; background: var(--grad); border-radius: 999px; box-shadow: 0 8px 24px rgba(0, 0, 0, .4);
               animation: sobe .3s cubic-bezier(.2, .9, .3, 1); }
   #descanso span { flex: 1; } #descanso b { font-variant-numeric: tabular-nums; font-size: 20px; margin-left: 4px; }
   #descanso button { padding: 8px 12px; background: rgba(0, 0, 0, .22); font-weight: 600; }
-  #avisos { position: fixed; top: calc(env(safe-area-inset-top) + 8px); left: 12px; right: 12px; z-index: 20;
+  #avisos { position: fixed; top: calc(var(--sat) + 8px); left: 12px; right: 12px; z-index: 20;
             display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
   .aviso { padding: 12px 18px; background: rgba(43, 36, 16, .92); border: 1px solid #f5b942; border-radius: 999px; font-weight: 700;
            -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 8px 28px rgba(0, 0, 0, .5); animation: cai .5s var(--mola); }
