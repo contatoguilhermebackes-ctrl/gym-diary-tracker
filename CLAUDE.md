@@ -59,7 +59,7 @@ Superséries, faixa de reps (8–12), pastas de rotinas, exercícios de tempo/di
 
 ## Visual (dez/2026)
 - Nome no iPhone: GDT (`apple-mobile-web-app-title`, `short_name`). Ícone `gdt-*.png` (nome novo para o iOS não reaproveitar o antigo; o ícone só muda se remover e adicionar de novo à Tela de Início — exportar backup antes, porque remover apaga os dados).
-- Tema escuro com gradiente azul→violeta (`--grad`), botões/campos em pílula, barra de abas flutuante com blur. Efeito "liquid glass" (vidro translúcido + reflexo no topo) em abas, ícones redondos, chips, SÉRIE, ✓, menus e avisos — bloco no fim do CSS.
+- Tema escuro com gradiente azul→violeta (`--grad`), botões/campos em pílula, barra de abas flutuante com blur. Efeito "liquid glass" (vidro translúcido, reflexo discreto) só nos controles clicáveis: abas, botões redondos, ⋯, chips, SÉRIE, ✓, botões do descanso — bloco no fim do CSS. Sem brilho/sombra colorida (o usuário não quer ícones "emitindo luz").
 - Animações: entrada de tela só ao trocar de tela (`ir()` põe `.anim` em `#app` por 600 ms; `render()` comum não anima para não piscar), ✓ com `pop`, folhas sobem, gráficos desenham a linha, barras de músculo crescem. `prefers-reduced-motion` desliga tudo.
 - Base de exercícios: versões máquina/Smith adicionadas para os exercícios livres que não tinham (bloco no fim de `exercicios.js`).
 
