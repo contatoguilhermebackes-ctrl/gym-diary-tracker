@@ -2,11 +2,11 @@ import {
   EXERCICIOS, MUSCULOS, EQUIPAMENTOS, novaSerie, rotulos, infoExercicio, migrar, podar, treinoDaRotina,
   atualizarRecordes, recordesDaSerie, textoRecorde, resumo, seriesAnteriores, iniciaDescanso, evolucao,
   evolucaoSemanal, divisaoMuscular, porSemana, exerciciosFeitos, recentes, historicoExercicio, finalizar, num, fmt,
-  recordesDoHistorico, norm,
+  recordesDoHistorico, norm, TIPOS_CARDIO, encerrarCardio, tempoCardio,
 } from './logic.js';
 
 const CHAVE = 'treino-v1';
-const app = document.getElementById('app');
+const app = document.getElementById('app'), cardioEl = document.getElementById('cardio');
 let estado = carregar();
 let tela = { nome: estado.atual ? 'treino' : 'inicio' };
 let editando = 'treino'; // 'rotina' | 'treino': para onde vão os campos dos blocos de exercício
@@ -14,6 +14,7 @@ let rascunho = null, rascunhoOriginal = ''; // rotina sendo editada; só vai par
 let picker = null; // { sel: [], troca: índice ou null, busca, eq, mu }
 let relog = { modo: 'timer', dur: 120 }, cron = { inicio: 0, acum: 0 };
 let audio = null, carregouMal = false;
+let cardioAberto = false; // painel do cardio aberto ou minimizado (só tela, não vai para o estado)
 
 // Sem `recordes` aqui: dados antigos sem esse campo têm os recordes reconstruídos em migrar().
 function novo() { return { treinos: [], atual: null, custom: [], rotinas: [], descanso: 90 }; }
@@ -44,6 +45,7 @@ const tempo = ms => {
 };
 const p2 = n => String(n).padStart(2, '0');
 const mmss = ms => { const s = Math.floor(ms / 1000); return `${p2(Math.floor(s / 60))}:${p2(s % 60)}`; };
+const relogioTxt = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600); return h ? `${h}:${p2(Math.floor(s / 60) % 60)}:${p2(s % 60)}` : mmss(ms); };
 const regressivo = ms => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${p2(s % 60)}`; };
 const info = nome => infoExercicio(nome, estado.custom);
 const alvo = () => editando === 'rotina' ? rascunho : estado.atual;
@@ -59,7 +61,16 @@ const I = {
   prancheta: svg('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h4"/>'),
   voltar: svg('<path d="M15 5l-7 7 7 7"/>'),
   baixo: svg('<path d="M6 9l6 6 6-6"/>'),
+  cardio: svg('<path d="M3 12h4l2-5 4 10 2-5h6"/>'),
+  esteira: svg('<circle cx="13" cy="4" r="1.8"/><path d="M9 14l2-5 3 2 2-1M11 9l-3 1M12 13l2 3M3 18h14l3-4M5 21h12"/>'),
+  corrida: svg('<circle cx="15" cy="4" r="1.8"/><path d="M6 20l3-5 3 1 1-5-3-1-3 3M13 11l2 3 3 1M10 15l-1-4"/>'),
+  bicicleta: svg('<circle cx="6" cy="16" r="3.5"/><circle cx="18" cy="16" r="3.5"/><path d="M6 16l3-7h6l3 7M9 9l3 7h-6M13 6h3"/>'),
 };
+const ICONE_CARDIO = { Esteira: I.esteira, 'Corrida (rua)': I.corrida, Bicicleta: I.bicicleta };
+const icoCardio = tipo => ICONE_CARDIO[tipo] || I.cardio;
+const titulo = t => t.rotina || (!t.exercicios.length && t.cardio?.map(c => c.tipo).join(' + ')) || 'Treino livre';
+const cardioHtml = t => t.cardio?.length ? `<h2>Cardio</h2>${t.cardio.map(c => `<div class="card cardio-item"><span class="ico">${icoCardio(c.tipo)}</span>
+  <b>${esc(c.tipo)}</b><span>${tempo(c.fim - c.inicio)}</span></div>`).join('')}` : '';
 
 // Círculo com a sigla do músculo no lugar de ilustração.
 const sigla = m => { const p = m.split(' '); return p.length > 1 ? p.map(w => w[0]).join('').toUpperCase() : m.slice(0, 2); };
@@ -223,6 +234,7 @@ const telas = {
       ${a ? `<button class="andamento" data-acao="continuar"><span>Treino em andamento · <b id="cronometro">${tempo(Date.now() - a.inicio)}</b></span>
         <span class="destaque">Retomar ›</span></button>` : ''}
       <button class="bloco" data-acao="iniciar">${I.somar} Iniciar treino vazio</button>
+      <button class="bloco" data-acao="cardio">${I.cardio} ${estado.cardio ? 'Cardio em andamento' : 'Iniciar cardio'}</button>
       <h2 class="secao">Rotinas</h2>
       <button class="bloco" data-acao="nova-rotina">${I.prancheta} Nova rotina</button>
       <h2>Minhas rotinas (${estado.rotinas.length})</h2>
@@ -240,7 +252,7 @@ const telas = {
         <button class="icone" data-acao="menu-rotina" data-i="${tela.i}" aria-label="Opções da rotina">${I.mais}</button></header>
       <h1 class="grande">${esc(r.nome)}</h1>
       <button class="primario" data-acao="usar-rotina" data-i="${tela.i}">Iniciar rotina</button>
-      <p class="valor">${ult ? `<b>${fmt(ult[campo])}${un}</b><span class="destaque">${dataCurta(ult.data)}</span>` : ''}<span class="fraco">Últimos 3 meses</span></p>
+      <p class="valor">${ult ? `<b>${fmt(ult[campo])}${un}</b><span class="destaque">${dataCurta(ult.data)}</span>` : ''}<span class="fraco">Últimos 6 meses</span></p>
       ${grafico(pontos, campo, 'Faça esta rotina pelo menos 2 vezes para ver o gráfico.')}
       <div class="segmentos">${[['volume', 'Volume'], ['reps', 'Repetições'], ['duracao', 'Duração']].map(([c, t]) =>
         `<button class="${c === campo ? 'ativo' : ''}" data-acao="grafico-campo" data-c="${c}">${t}</button>`).join('')}</div>
@@ -295,6 +307,7 @@ const telas = {
       <div class="stats" id="stats">${statsTreino(a)}</div>
       ${a.exercicios.map((ex, ei) => blocoEx(ex, ei, true)).join('') || '<p class="vazio">Adicione um exercício para começar.</p>'}
       <button class="primario" data-acao="escolher">+ Adicionar exercício</button>
+      <button class="secundario com-icone" data-acao="cardio">${I.cardio} ${estado.cardio ? 'Cardio em andamento' : 'Iniciar cardio'}</button>
       <button class="link perigo centro" data-acao="descartar">Descartar treino</button>
       ${resta > 0 ? `<div id="descanso">
         <span>Descanso <b id="descanso-tempo">${regressivo(resta)}</b></span>
@@ -312,8 +325,9 @@ const telas = {
     const linha = (rot, a, b, f) => `<tr><td>${rot}</td><td>${f(a)}</td><td>${delta(a - b, f)}</td></tr>`;
     return `
       <header><span></span><h1>Treino concluído</h1><button class="link destaque" data-acao="aba" data-t="inicio">OK</button></header>
-      <h1 class="grande">${esc(t.rotina || 'Treino livre')}</h1><p class="fraco">${data(t.inicio)}</p>
+      <h1 class="grande">${esc(titulo(t))}</h1><p class="fraco">${data(t.inicio)}</p>
       ${statsFinal(t)}
+      ${cardioHtml(t)}
       <h2>O que você evoluiu</h2>
       <ul class="lista">${evoluiu.map(li).join('') || '<li class="fraco">Nenhuma evolução desta vez.</li>'}</ul>
       ${evol.semEvolucao.length ? `<h2>Sem evolução</h2><ul class="lista">${evol.semEvolucao.map(e => li(`${e.nome}: ${e.texto}`)).join('')}</ul>` : ''}
@@ -332,12 +346,12 @@ const telas = {
   historico() {
     const lista = estado.treinos.map((t, i) => {
       const r = resumo(t);
-      return `<button class="card" data-acao="abrir" data-i="${i}"><b>${esc(t.rotina || 'Treino livre')}</b>
-        <span>${data(t.inicio)} · ${duracao(r.duracao)} · ${kg(r.volume)}${t.nRecordes ? ` · 🏆 ${+t.nRecordes}` : ''}</span></button>`;
+      return `<button class="card" data-acao="abrir" data-i="${i}"><b>${esc(titulo(t))}</b>
+        <span>${data(t.inicio)}${t.exercicios.length ? ` · ${duracao(r.duracao)} · ${kg(r.volume)}` : ''}${t.cardio?.length ? ` · cardio ${tempo(tempoCardio(t))}` : ''}${t.nRecordes ? ` · 🏆 ${+t.nRecordes}` : ''}</span></button>`;
     }).reverse().join('');
     return `
       <header class="topo-grande"><h1>Histórico</h1></header>
-      <p class="fraco">Últimos 3 meses. Treinos mais antigos são apagados; os recordes ficam guardados.</p>
+      <p class="fraco">Últimos 6 meses. Treinos mais antigos são apagados; os recordes ficam guardados.</p>
       ${lista || '<p class="vazio">Nenhum treino ainda.</p>'}
       <h2>Backup</h2>
       <div class="linha">
@@ -353,8 +367,9 @@ const telas = {
     return `
       <header><button class="icone" data-acao="aba" data-t="historico" aria-label="Voltar">${I.voltar}</button><h1>${data(t.inicio)}</h1>
         <button class="link perigo" data-acao="apagar">Apagar</button></header>
-      <h1 class="grande">${esc(t.rotina || 'Treino livre')}</h1>
+      <h1 class="grande">${esc(titulo(t))}</h1>
       ${statsFinal(t)}
+      ${cardioHtml(t)}
       ${t.exercicios.map(ex => `<section class="ex">${cabecalhoEx(ex.nome)}${ex.nota ? `<p class="fraco">${esc(ex.nota)}</p>` : ''}
         ${tabelaSimples(ex.series)}</section>`).join('')}
       <h2>Grupos musculares</h2>${barras(divisaoMuscular(t, info))}`;
@@ -386,6 +401,38 @@ const telas = {
 };
 
 function render() { app.innerHTML = telas[tela.nome](); }
+
+// Relógio do cardio: os arcos andam por CSS (atraso negativo = tempo já corrido), o texto muda a cada segundo.
+function relogioCardio(ms) {
+  const marcas = Array.from({ length: 60 }, (_, i) => `<line x1="120" y1="${i % 5 ? 5 : 2}" x2="120" y2="10" transform="rotate(${i * 6} 120 120)"${i % 5 ? '' : ' class="forte"'}/>`).join('');
+  const txt = relogioTxt(ms);
+  return `<div class="relogio-cardio"><svg viewBox="0 0 240 240" aria-hidden="true">${gradCardio}
+      <g class="marcas">${marcas}</g>
+      <circle class="trilha" cx="120" cy="120" r="98"/><circle class="arco-s" cx="120" cy="120" r="98" pathLength="1"/>
+      <circle class="trilha fina" cx="120" cy="120" r="80"/><circle class="arco-m" cx="120" cy="120" r="80" pathLength="1"/></svg>
+    <div class="relogio-txt"><b id="cardio-tempo"${txt.length > 5 ? ' class="longo"' : ''}>${txt}</b><small>${estado.atual ? 'no treino' : 'cardio'}</small></div></div>`;
+}
+const gradCardio = '<defs><linearGradient id="g-cardio" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b7bff"/><stop offset="1" stop-color="#8b5cff"/></linearGradient></defs>';
+function desenharCardio(fixo) {
+  const c = estado.cardio;
+  cardioEl.classList.toggle('fixo', !!fixo);
+  if (!c) { cardioEl.innerHTML = ''; return; }
+  const ms = Date.now() - c.inicio, s = ms / 1000;
+  cardioEl.style.setProperty('--s', `${(s % 60).toFixed(2)}s`);
+  cardioEl.style.setProperty('--m', `${(s % 3600).toFixed(2)}s`);
+  cardioEl.innerHTML = cardioAberto
+    ? `<div class="veu" data-acao="cardio-min"><div class="folha cardio-painel" role="dialog" aria-label="Cardio" data-acao="nada" data-manter>
+        <div class="cardio-topo"><button class="icone" data-acao="cardio-min" aria-label="Minimizar cardio">${I.baixo}</button>
+          <span class="cardio-tipo">${icoCardio(c.tipo)} ${esc(c.tipo)}</span><span></span></div>
+        ${relogioCardio(ms)}
+        <p class="fraco centro-txt">${estado.atual ? 'Conta junto com o tempo do treino.' : 'Fora do treino: vai para o histórico ao encerrar.'}</p>
+        <button class="primario" data-acao="cardio-min">Minimizar</button>
+        <button class="link perigo centro" data-acao="cardio-fim">Encerrar cardio</button></div></div>`
+    : `<button class="cardio-mini" data-acao="cardio-max" aria-label="Abrir cardio">
+        <span class="mini-anel"><svg viewBox="0 0 36 36" aria-hidden="true">${gradCardio}<circle class="trilha" cx="18" cy="18" r="15"/>
+          <circle class="arco-s" cx="18" cy="18" r="15" pathLength="1"/></svg>${icoCardio(c.tipo)}</span>
+        <span><small>${esc(c.tipo)}</small><b id="cardio-tempo">${relogioTxt(ms)}</b></span></button>`;
+}
 // Direção da entrada: abas deslizam para o lado da aba escolhida, telas mais fundas entram pela direita,
 // voltar entra pela esquerda, treino/seletor/resumo sobem.
 const ABAS = ['inicio', 'historico', 'progresso'], MODAIS = ['treino', 'escolher', 'criar-ex', 'resumo'];
@@ -536,10 +583,40 @@ const acoes = {
   },
   'cron-zerar'() { cron = { inicio: 0, acum: 0 }; atualizaFolha(); },
 
+  cardio() {
+    if (estado.cardio) { cardioAberto = true; return desenharCardio(); }
+    folha(`<p class="folha-titulo">Iniciar cardio</p>${TIPOS_CARDIO.map(t => opcao(`${icoCardio(t)} ${esc(t)}`, 'cardio-tipo', `data-tipo="${esc(t)}"`)).join('')}
+      ${opcao('Cancelar', 'fechar')}`);
+  },
+  'cardio-tipo'(b) {
+    estado.cardio = { tipo: b.dataset.tipo, inicio: Date.now() }; cardioAberto = true;
+    salvar(); render(); desenharCardio();
+  },
+  'cardio-max'() { cardioAberto = true; desenharCardio(); },
+  'cardio-min'() {
+    const v = cardioEl.querySelector('.veu');
+    if (!v || v.classList.contains('saindo')) return;
+    v.classList.add('saindo'); setTimeout(() => { cardioAberto = false; desenharCardio(); }, 220);
+  },
+  'cardio-fim'() {
+    const c = estado.cardio, agora = Date.now(), t = tempo(agora - c.inicio);
+    if (!confirm(`Encerrar ${c.tipo} (${t})?`)) return;
+    const reg = encerrarCardio(c, agora);
+    estado.cardio = null; cardioAberto = false;
+    if (estado.atual) { (estado.atual.cardio ??= []).push(reg); notificar(`${c.tipo}: ${t} somado ao treino`); }
+    else {
+      estado.treinos = podar([...estado.treinos, { inicio: c.inicio, fim: agora, exercicios: [], cardio: [reg], nRecordes: 0 }], agora);
+      notificar(`${c.tipo}: ${t} salvo no histórico`);
+    }
+    salvar(); desenharCardio(); render();
+  },
+
   concluir() {
-    const f = finalizar(estado.atual, Date.now());
-    if (!f) return alert('Marque pelo menos uma série como feita para concluir. Para sair sem salvar, use "Descartar treino".');
-    if (!confirm('Concluir o treino? Séries não marcadas serão descartadas.')) return;
+    const agora = Date.now(), c = estado.cardio; // cardio em andamento é encerrado junto e entra no treino
+    const f = finalizar(c ? { ...estado.atual, cardio: [...(estado.atual.cardio || []), encerrarCardio(c, agora)] } : estado.atual, agora);
+    if (!f) return alert('Marque pelo menos uma série como feita (ou faça um cardio) para concluir. Para sair sem salvar, use "Descartar treino".');
+    if (!confirm(`Concluir o treino? Séries não marcadas serão descartadas.${c ? ' O cardio em andamento será encerrado.' : ''}`)) return;
+    estado.cardio = null; cardioAberto = false; desenharCardio();
     delete f.descansoFim;
     const anteriores = estado.treinos, { recordes, eventos } = atualizarRecordes(estado.recordes, f); // recordes só valem ao concluir
     f.nRecordes = eventos.length;
@@ -550,7 +627,10 @@ const acoes = {
     if (semana.notificar) notificar(`📈 ${textoSemana(semana)}`);
     ir('resumo', { t: f, eventos, evol: evolucao(anteriores, f), ant, semana });
   },
-  descartar() { if (confirm('Descartar treino? Nada será salvo.')) { estado.atual = null; salvar(); ir('inicio'); } },
+  descartar() {
+    if (!confirm(`Descartar treino? Nada será salvo${estado.cardio ? ', nem o cardio em andamento' : ''}.`)) return;
+    estado.atual = null; estado.cardio = null; cardioAberto = false; salvar(); desenharCardio(); ir('inicio');
+  },
   apagar() {
     if (!confirm('Apagar este treino?')) return;
     // Recalcula os recordes desses exercícios sem o treino apagado (ex.: digitou 800 kg em vez de 80).
@@ -598,12 +678,14 @@ const acoes = {
   importar() { document.getElementById('arquivo').click(); },
 };
 
-app.addEventListener('click', e => {
+function clique(e) {
   const b = e.target.closest('[data-acao]');
   if (!b) return;
   if (!b.hasAttribute('data-manter')) fecharFolha();
   acoes[b.dataset.acao]?.(b, +b.dataset.ei, +b.dataset.si);
-});
+}
+app.addEventListener('click', clique);
+cardioEl.addEventListener('click', clique);
 
 function campo(e) {
   const { ei, si, campo: c, campoEx } = e.target.dataset, v = e.target.value;
@@ -631,6 +713,8 @@ app.addEventListener('change', async e => {
 
 setInterval(() => {
   if (cron.inicio) { const c = document.getElementById('cron-valor'); if (c) c.textContent = mmss(cron.acum + Date.now() - cron.inicio); }
+  const ct = estado.cardio && document.getElementById('cardio-tempo');
+  if (ct) { ct.textContent = relogioTxt(Date.now() - estado.cardio.inicio); ct.classList.toggle('longo', ct.textContent.length > 5); }
   const a = estado.atual;
   if (!a) return;
   const c = document.getElementById('cronometro');
@@ -648,5 +732,8 @@ setInterval(() => {
 
 if (!carregouMal) salvar(); // grava a migração/poda feita ao carregar; não sobrescreve dados que não deu para ler
 render();
+desenharCardio(true);
+// iOS pausa a página em segundo plano: ao voltar, redesenha para os arcos acompanharem o tempo real.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) desenharCardio(true); });
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

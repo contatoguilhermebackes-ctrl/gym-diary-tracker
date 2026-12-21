@@ -210,11 +210,49 @@
   .abas .ativo { background: rgba(255, 255, 255, .12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2); }
   #descanso button { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .25); }
   tr.feita .check { background: var(--ok); border-color: transparent; }
+  /* Cardio: painel com relógio (arcos de segundos e minutos andam por CSS) e versão minimizada flutuante */
+  .com-icone { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; }
+  .opcao .i { vertical-align: -6px; margin-right: 10px; color: var(--destaque); }
+  .cardio-item { flex-direction: row; align-items: center; gap: 12px; }
+  .cardio-item b { flex: 1; } .cardio-item .ico .i { width: 20px; height: 20px; }
+  .cardio-painel { padding-left: 20px; padding-right: 20px; border-radius: 32px 32px 0 0; }
+  .cardio-topo { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; }
+  .cardio-tipo { display: flex; justify-content: center; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; }
+  .cardio-tipo .i { color: var(--destaque); }
+  .centro-txt { text-align: center; font-size: 14px; margin: 4px 0 0; }
+  .relogio-cardio { position: relative; width: 270px; height: 270px; margin: 10px auto 6px; animation: entraRelogio .8s var(--mola) both; }
+  .relogio-cardio svg, .mini-anel svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #cardio circle { fill: none; }
+  .trilha { stroke: rgba(255, 255, 255, .07); stroke-width: 12; } .trilha.fina { stroke-width: 4; }
+  .arco-s, .arco-m { stroke-dasharray: 1; stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; transform-box: fill-box;
+                     animation: arco 60s linear infinite; animation-delay: calc(-1 * var(--s)); }
+  .arco-s { stroke: url(#g-cardio); stroke-width: 12; }
+  .arco-m { stroke: rgba(255, 255, 255, .5); stroke-width: 4; animation-duration: 3600s; animation-delay: calc(-1 * var(--m)); }
+  @keyframes arco { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  .marcas line { stroke: rgba(255, 255, 255, .14); stroke-width: 2; stroke-linecap: round; } .marcas .forte { stroke: rgba(255, 255, 255, .4); }
+  .relogio-cardio .marcas { animation: aparece 1.2s ease .2s both; }
+  .relogio-txt { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+  .relogio-txt b { font-size: 50px; font-weight: 700; letter-spacing: -1px; font-variant-numeric: tabular-nums; animation: surge .5s ease .25s both; }
+  .relogio-txt b.longo { font-size: 40px; }
+  .relogio-txt small { color: var(--fraco); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .8px; }
+  @keyframes entraRelogio { from { opacity: 0; transform: scale(.6) rotate(-120deg); } }
+  .cardio-mini { position: fixed; right: 16px; bottom: calc(var(--base) + 80px); z-index: 5; display: flex; align-items: center; gap: 10px;
+                 padding: 6px 18px 6px 6px; text-align: left; animation: pop .45s var(--mola);
+                 background: linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .02) 55%, rgba(255, 255, 255, .05)), rgba(30, 33, 45, .7);
+                 border: 1px solid rgba(255, 255, 255, .12); -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6);
+                 box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 8px 24px rgba(0, 0, 0, .45); }
+  .cardio-mini small { display: block; font-size: 11px; color: var(--fraco); font-weight: 600; }
+  .cardio-mini b { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .mini-anel { position: relative; width: 42px; height: 42px; display: grid; place-items: center; }
+  .mini-anel .trilha, .mini-anel .arco-s { stroke-width: 3.5; }
+  .mini-anel .i { width: 18px; height: 18px; }
+  #cardio.fixo .veu, #cardio.fixo .folha, #cardio.fixo .relogio-cardio, #cardio.fixo .marcas, #cardio.fixo .relogio-txt b, #cardio.fixo .cardio-mini { animation: none; }
   @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
 <main id="app"></main>
+<div id="cardio"></div>
 <div id="avisos" aria-live="polite"></div>
 <script type="module" src="app.js"></script>
 </body>

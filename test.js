@@ -1,7 +1,7 @@
 // node test.js
 import assert from 'node:assert/strict';
 import {
-  volume, seriesAnteriores, finalizar, treinoDaRotina, exerciciosFeitos, historicoExercicio, rotulos, migrar,
+  volume, seriesAnteriores, finalizar, encerrarCardio, tempoCardio, treinoDaRotina, exerciciosFeitos, historicoExercicio, rotulos, migrar,
   atualizarRecordes, recordesDaSerie, recordesDoHistorico, evolucaoSemanal, podar, divisaoMuscular, evolucao,
   iniciaDescanso, num, resumo, porSemana, DIA, renomear,
 } from './logic.js';
@@ -43,7 +43,7 @@ const antigo = {
 const m = migrar(antigo, 201 * DIA);
 assert.equal(m.rotinas[0].exercicios[0].series.length, 3);
 assert.deepEqual(m.rotinas[0].exercicios[0].series[0], { kg: '', reps: '', tipo: 'normal' });
-assert.equal(m.treinos.length, 1); // o de >90 dias saiu
+assert.equal(m.treinos.length, 1); // o de >6 meses saiu
 assert.equal(m.treinos[0].exercicios[0].series[0].tipo, 'normal');
 assert.equal(m.atual.exercicios[0].series[0].tipo, 'normal');
 assert.equal(m.recordes['Supino Reto (Barra)'].maxKg, 60); // recorde do treino podado continua, já com o nome novo
@@ -130,8 +130,8 @@ assert.equal(evolucaoSemanal([w(segPassada, 5), w(qua, 6), w(qua + 1, 1)], qua).
 assert.equal(evolucaoSemanal([w(qua, 6)], qua).notificar, false); // sem semana anterior
 assert.equal(porSemana([w(segPassada, 3), w(dom, 2), w(qua, 6)]).length, 2);
 
-// retenção de 90 dias
-const agora = 100 * DIA;
+// retenção de ~6 meses
+const agora = 200 * DIA;
 assert.deepEqual(podar([{ inicio: 5 * DIA, fim: 5 * DIA }, { inicio: 50 * DIA, fim: 50 * DIA }], agora).map(x => x.inicio), [50 * DIA]);
 
 // divisão muscular: principal 1, secundário 0,5; aquecimento fora
@@ -171,6 +171,16 @@ assert.equal(renomear('Meu exercício'), 'Meu exercício');
   const { eventos } = atualizarRecordes(rec, { exercicios: [{ nome: 'Supino', series: [S('', '12')] }] });
   assert.equal(eventos.filter(e => e.tipo === 'maxReps' || e.tipo === 'repsTreino').length, 0);
   assert.equal(resumo({ inicio: 0, fim: 1, exercicios: [{ nome: 'X', series: [S('50', '')] }] }).series, 0);
+}
+
+// cardio: treino só com cardio é salvo; tempo somado
+{
+  const t = { inicio: 0, exercicios: [{ nome: 'X', series: [{ feita: false }] }], cardio: [encerrarCardio({ tipo: 'Esteira', inicio: 10 }, 70)] };
+  const f = finalizar(t, 100);
+  assert.deepEqual(f.exercicios, []);
+  assert.equal(tempoCardio(f), 60);
+  assert.equal(finalizar({ inicio: 50, exercicios: [], cardio: [encerrarCardio({ tipo: 'Bicicleta', inicio: 20 }, 40)] }, 90).inicio, 20);
+  assert.equal(tempoCardio({ exercicios: [] }), 0);
 }
 
 console.log('ok');

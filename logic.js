@@ -4,7 +4,7 @@ import { EXERCICIOS } from './exercicios.js';
 export { MUSCULOS, EQUIPAMENTOS, EXERCICIOS } from './exercicios.js';
 
 export const DIA = 864e5;
-export const RETENCAO_DIAS = 90;
+export const RETENCAO_DIAS = 183; // ~6 meses
 // Teclado do iPhone em pt-BR digita vírgula ("82,5").
 export const num = v => +String(v ?? '').replace(',', '.') || 0;
 export const fmt = n => (+n).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
@@ -271,10 +271,16 @@ export function historicoExercicio(treinos, nome) {
   });
 }
 
-// Mantém só séries marcadas como feitas; null se não sobrou nada.
+// Mantém só séries marcadas como feitas; null se não sobrou nada (nem série, nem cardio).
 export function finalizar(treino, fim) {
   const exercicios = treino.exercicios
     .map(ex => ({ ...ex, series: ex.series.filter(s => s.feita) }))
     .filter(ex => ex.series.length);
-  return exercicios.length ? { ...treino, fim, exercicios } : null;
+  const cardio = treino.cardio || []; // cardio começado antes do treino estica o início: conta no tempo do treino
+  return exercicios.length || cardio.length ? { ...treino, inicio: Math.min(treino.inicio, ...cardio.map(c => c.inicio)), fim, exercicios } : null;
 }
+
+export const TIPOS_CARDIO = ['Esteira', 'Corrida (rua)', 'Bicicleta'];
+// Cardio em andamento { tipo, inicio } vira registro { tipo, inicio, fim }.
+export const encerrarCardio = (c, fim) => ({ tipo: c.tipo, inicio: c.inicio, fim });
+export const tempoCardio = t => (t.cardio || []).reduce((ms, c) => ms + c.fim - c.inicio, 0);

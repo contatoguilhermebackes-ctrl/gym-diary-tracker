@@ -17,7 +17,7 @@ O usuário usa Windows (sem Mac/Xcode) e não quer publicar na App Store. Opçõ
 ## Arquivos
 - `index.html` — shell, CSS inline (tema escuro, safe-area do iPhone, inputs/selects 16px para evitar zoom no iOS), `#avisos` (banners de recorde fora do `#app`).
 - `app.js` — telas (`inicio`, `ver` = detalhe da rotina, `rotina` = editor, `escolher` = seletor de exercícios, `criar-ex`, `treino`, `resumo`, `historico`, `detalhe`, `progresso`), abas Treino/Histórico/Progresso, folhas (menus ⋯, tipo de série, relógio) inseridas no DOM sem re-render, ações por delegação (`data-acao`; `data-manter` = não fecha a folha). `editando` diz se os blocos de exercício escrevem no `rascunho` da rotina ou no `estado.atual`.
-- `logic.js` — regras puras: migração, poda de 90 dias, tipos/numeração de série, recordes, evolução por exercício e por semana, divisão muscular, agregações dos gráficos.
+- `logic.js` — regras puras: migração, poda de ~6 meses (`RETENCAO_DIAS` 183), tipos/numeração de série, recordes, evolução por exercício e por semana, divisão muscular, agregações dos gráficos.
 - `exercicios.js` — banco de exercícios (`MUSCULOS`, `EQUIPAMENTOS`, `EXERCICIOS` = `{ nome, equipamento, musculo, secundarios }`), nomes genéricos em pt-BR.
 - `test.js` — testes com `node:assert`; rodar `node test.js` (espera `ok`).
 - `sw.js` — service worker: responde do cache e atualiza em segundo plano; apaga caches antigos ao ativar. Ao adicionar arquivos, incluir em `ARQUIVOS`; trocar `CACHE` para forçar atualização.
@@ -25,7 +25,8 @@ O usuário usa Windows (sem Mac/Xcode) e não quer publicar na App Store. Opçõ
 
 ## Dados (`localStorage`, chave `treino-v1`)
 ```
-{ treinos: [{ inicio, fim, rotina, nRecordes, exercicios: [{ nome, descanso, nota, series: [{ kg, reps, feita, tipo }] }] }],
+{ treinos: [{ inicio, fim, rotina, nRecordes, exercicios: [{ nome, descanso, nota, series: [{ kg, reps, feita, tipo }] }], cardio?: [{ tipo, inicio, fim }] }],
+  cardio: { tipo, inicio } | null,   // cardio em andamento
   atual: mesmo formato + descansoFim | null,
   rotinas: [{ nome, exercicios: [{ nome, descanso (s, 0 = padrão), nota, series: [{ kg, reps, tipo }] }] }],
   custom: [{ nome, equipamento, musculo, secundarios }],
@@ -44,8 +45,10 @@ O usuário usa Windows (sem Mac/Xcode) e não quer publicar na App Store. Opçõ
 - ✓ inicia o descanso do exercício (ou o padrão global), exceto se a próxima série for drop. Barra embaixo com −15s/+15s (também mudam o padrão global, mínimo 15s)/Pular; bip ao zerar. Botão de relógio: Timer (±15s, Iniciar) e Cronômetro.
 - Recordes: aquecimento nunca conta (nem volume, nem séries, nem músculos). Ao marcar uma série que bate carga máxima, mais reps num kg já feito ou (peso corporal) mais reps numa série, aparece banner e notificação do sistema se permitida. A primeira vez de um exercício não é recorde. Recordes só são gravados ao concluir (desmarcar não deixa recorde falso).
 - Concluir exige 1 série marcada, salva só as marcadas e mostra o resumo: duração, volume, séries, recordes; "O que você evoluiu" (recordes, exercícios com mais carga máx./volume — ou reps no peso corporal — que a última vez, semana acima da anterior); "Sem evolução"; comparação com a última execução da rotina (▲▼ volume, reps, duração); semana atual × passada (segunda a domingo); grupos musculares (principal = 1 série, secundário = 0,5, em %). Notifica quando a semana passa a anterior em séries ou volume.
-- Histórico guarda só 90 dias (poda ao carregar e ao concluir); recordes ficam em `estado.recordes`. Detalhe do treino com séries e grupos musculares; apagar; backup (exportar via share sheet no iOS / importar JSON, que também passa por `migrar`).
+- Histórico guarda só ~6 meses (era 90 dias até dez/2026; o que já tinha sido podado não volta) (poda ao carregar e ao concluir); recordes ficam em `estado.recordes`. Detalhe do treino com séries e grupos musculares; apagar; backup (exportar via share sheet no iOS / importar JSON, que também passa por `migrar`).
 - Progresso: volume e reps por semana, duração por treino; por exercício, recordes, tabela de mais reps por carga e gráficos (carga máx., 1RM Epley, volume; reps no peso corporal). Botão para pedir permissão de notificação (pedida também ao começar um treino).
+
+- Cardio (Esteira, Corrida (rua), Bicicleta — `TIPOS_CARDIO`): "Iniciar cardio" na aba Treino e na tela do treino. Painel em `#cardio` (fora do `#app`, não re-renderiza com as telas): relógio SVG com arco de segundos e de minutos animados por CSS (atraso negativo `--s`/`--m`), Minimizar vira pílula flutuante acima das abas. Encerrar: com treino em andamento entra em `atual.cardio`; sem treino vira um item do histórico só com cardio (`exercicios: []`). Concluir o treino encerra o cardio junto; `finalizar` aceita treino só com cardio e puxa o `inicio` para o começo do cardio (conta no tempo do treino). Descartar o treino descarta o cardio em andamento.
 
 ## Limitações conhecidas
 - Dados só no aparelho; apagar o app da tela de início apaga os dados — exportar backup.
