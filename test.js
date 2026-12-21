@@ -211,6 +211,14 @@ assert.equal(renomear('Meu exercício'), 'Meu exercício');
   assert.throws(() => tmb({ ...homem, sexo: 'X' }), RangeError);
   assert.throws(() => tmb({ ...homem, peso: NaN }), RangeError);
   assert.throws(() => metas({ ...homem, atividade: 'x', objetivo: 'manter' }), RangeError);
+  const { deGramas, paraGramas } = await import('./dieta.js'), ctx = { kcal: 2000, peso: 80 };
+  assert.equal(deGramas(150, 'p', 'pct', ctx), 30); // 150 g × 4 = 600 kcal = 30% de 2000
+  assert.equal(deGramas(60, 'g', 'pct', ctx), 27); // 60 × 9 = 540
+  assert.equal(deGramas(160, 'p', 'gkg', ctx), 2);
+  assert.equal(paraGramas(2.2, 'p', 'gkg', ctx), 176);
+  assert.equal(paraGramas(25, 'g', 'pct', { kcal: 1800, peso: 0 }), 50);
+  assert.equal(paraGramas(50, 'c', 'g', ctx), 50);
+  assert.equal(deGramas(100, 'p', 'gkg', { kcal: 2000, peso: 0 }), 0); // sem peso não divide por zero
   assert.equal(somaDia('2026-12-31', 1), '2027-01-01');
   assert.equal(somaDia('2026-03-01', -1), '2026-02-28');
   const arroz = { nome: 'Arroz', gramas: 150, kcal: 128, p: 2.5, c: 28.1, g: 0.2 }, ovo = { nome: 'Ovo', gramas: '50', kcal: 146, p: 13.3, c: 0.6, g: 9.5 };

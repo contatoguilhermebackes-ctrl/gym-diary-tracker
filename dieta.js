@@ -63,6 +63,12 @@ export function metas(perfil) {
   return { tmb: Math.round(base), gasto: Math.round(gasto), kcal, p, c, g };
 }
 
+// Macros na unidade escolhida nas metas: 'g' (gramas), 'gkg' (g por kg de peso) ou 'pct' (% das calorias).
+export const KCAL_G = { p: 4, c: 4, g: 9 };
+export const deGramas = (gr, k, modo, { kcal, peso }) =>
+  modo === 'pct' ? (kcal ? gr * KCAL_G[k] / kcal * 100 : 0) : modo === 'gkg' ? (peso ? gr / peso : 0) : gr;
+export const paraGramas = (v, k, modo, { kcal, peso }) => modo === 'pct' ? v / 100 * kcal / KCAL_G[k] : modo === 'gkg' ? v * peso : v;
+
 // --- Diário (dias, refeições, totais) ---
 export const REFEICOES = ['Café da manhã', 'Almoço', 'Lanche', 'Jantar', 'Ceia'];
 const p2 = n => String(n).padStart(2, '0');

@@ -6,7 +6,7 @@ import {
 } from './logic.js';
 import { ALIMENTOS } from './alimentos.js';
 import {
-  ATIVIDADES, OBJETIVOS, AVISO, metas as calcularMetas, REFEICOES, chaveDia, msDia, somaDia, nutrientes, totais, recentesAlimentos, migrarDieta,
+  ATIVIDADES, OBJETIVOS, AVISO, KCAL_G, deGramas, paraGramas, metas as calcularMetas, REFEICOES, chaveDia, msDia, somaDia, nutrientes, totais, recentesAlimentos, migrarDieta,
 } from './dieta.js';
 
 const CHAVE = 'treino-v1';
@@ -281,6 +281,25 @@ function calculoMetas(p) {
 const calculoHtml = r => r.erro ? `<p class="fraco pequeno">Para calcular: ${esc(r.erro)}.</p>`
   : `<div class="stats tres">${statsHtml([['TMB', `${fmt(r.tmb)} kcal`], ['Gasto diário', `${fmt(r.gasto)} kcal`], ['Meta', `${fmt(r.kcal)} kcal`]])}</div>`;
 const notaMetas = p => `TMB por Mifflin-St Jeor (Katch-McArdle se informar a gordura). Proteína ${fmt(OBJETIVOS.find(o => o.id === p.objetivo)?.proteina ?? 1.8)} g/kg, gordura 25% das calorias, carboidrato no restante. ${AVISO} Ajuste depois de 2 a 3 semanas olhando o peso real.`;
+// Metas guardam gramas; a tela mostra P/C/G na unidade escolhida (gramas, g/kg ou % das calorias).
+const MODOS_MACRO = [['g', 'Gramas', 'g'], ['gkg', 'g/kg', 'g/kg'], ['pct', '% kcal', '%']];
+const ctxMacro = () => ({ kcal: num(perfilEd.metas.kcal), peso: num(perfilEd.peso) });
+function exibeMacro(k) {
+  const v = perfilEd.metas[k];
+  if (v === '' || v == null) return '';
+  const x = deGramas(num(v), k, perfilEd.modo, ctxMacro());
+  return perfilEd.modo === 'gkg' ? fmt(Math.round(x * 10) / 10) : Math.round(x);
+}
+function somaMacros() {
+  const m = perfilEd.metas, kcal = num(m.kcal), soma = Math.round(['p', 'c', 'g'].reduce((t, k) => t + num(m[k]) * KCAL_G[k], 0));
+  if (!kcal || !soma) return '';
+  const pct = Math.round(soma / kcal * 100);
+  return `Macros somam ${fmt(soma)} kcal (${pct}% da meta). Em gramas: P ${fmt(Math.round(num(m.p)))} · C ${fmt(Math.round(num(m.c)))} · G ${fmt(Math.round(num(m.g)))}.`;
+}
+const atualizaMacros = (pular) => {
+  for (const k of ['p', 'c', 'g']) { const i = app.querySelector(`[data-meta="${k}"]`); if (i && k !== pular) i.value = exibeMacro(k); }
+  const s = document.getElementById('soma-macros'); if (s) s.textContent = somaMacros();
+};
 const campoNum = (attr, k, rot, un, v) => `<label class="rotulo">${rot}<span class="com-un"><input class="campo" inputmode="decimal" ${attr}="${k}" value="${esc(v)}" autocomplete="off"><small>${un}</small></span></label>`;
 
 const telas = {
@@ -472,8 +491,12 @@ const telas = {
       <label class="rotulo">Objetivo${sel('objetivo', OBJETIVOS)}</label>
       <div id="calculo">${calculoHtml(calculoMetas(p))}</div>
       <h2>Metas diárias (pode ajustar)</h2>
-      <div class="grade">${campoNum('data-meta', 'kcal', 'Calorias', 'kcal', p.metas.kcal)}${campoNum('data-meta', 'p', 'Proteína', 'g', p.metas.p)}
-        ${campoNum('data-meta', 'c', 'Carboidrato', 'g', p.metas.c)}${campoNum('data-meta', 'g', 'Gordura', 'g', p.metas.g)}</div>
+      ${campoNum('data-meta', 'kcal', 'Calorias', 'kcal', p.metas.kcal)}
+      <div class="segmentos largo" role="group" aria-label="Unidade das macros">${MODOS_MACRO.map(([v, t]) =>
+        `<button class="${p.modo === v ? 'ativo' : ''}" data-acao="modo-macro" data-v="${v}"${v === 'gkg' && !num(p.peso) ? ' disabled' : ''}>${t}</button>`).join('')}</div>
+      <div class="grade tres-col">${[['p', 'Proteína'], ['c', 'Carboidrato'], ['g', 'Gordura']].map(([k, rot]) =>
+        campoNum('data-meta', k, rot, MODOS_MACRO.find(m => m[0] === p.modo)[2], exibeMacro(k))).join('')}</div>
+      <p class="fraco pequeno" id="soma-macros">${somaMacros()}</p>
       <p class="fraco pequeno" id="nota-metas">${notaMetas(p)}</p>`;
   },
 
@@ -767,17 +790,18 @@ const acoes = {
   dia(b) { dia = somaDia(dia, +b.dataset.d); render(); },
   metas() {
     const d = estado.dieta;
-    perfilEd = { sexo: 'M', idade: '', peso: '', altura: '', gordura: '', atividade: 'moderado', objetivo: 'manter', ...d.perfil, metas: { ...d.metas } };
+    perfilEd = { sexo: 'M', idade: '', peso: '', altura: '', gordura: '', atividade: 'moderado', objetivo: 'manter', modo: 'g', ...d.perfil, metas: { ...d.metas } };
     ir('metas');
   },
   sexo(b) { perfilEd.sexo = b.dataset.v; atualizaMetas(); render(); },
+  'modo-macro'(b) { perfilEd.modo = b.dataset.v; render(); },
   'salvar-metas'() {
     const m = perfilEd.metas, kcal = num(m.kcal);
     if (!(kcal >= 800 && kcal <= 8000)) return alert('Calorias da meta devem estar entre 800 e 8000. Preencha o perfil ou ajuste a meta.');
     if (['p', 'c', 'g'].some(k => !(num(m[k]) >= 0))) return alert('Confira as metas de macros.');
     const { metas, ...perfil } = perfilEd;
     estado.dieta.perfil = perfil;
-    estado.dieta.metas = { kcal, p: num(m.p), c: num(m.c), g: num(m.g) };
+    estado.dieta.metas = { kcal, p: Math.round(num(m.p)), c: Math.round(num(m.c)), g: Math.round(num(m.g)) };
     salvar(); ir('dieta');
   },
   'aba-alimento'(b) {
@@ -884,12 +908,20 @@ function atualizaMetas() {
   if (!el) return;
   el.innerHTML = calculoHtml(r);
   document.getElementById('nota-metas').textContent = notaMetas(perfilEd);
-  for (const [k, v] of Object.entries(perfilEd.metas)) { const i = app.querySelector(`[data-meta="${k}"]`); if (i) i.value = v; }
+  const kc = app.querySelector('[data-meta="kcal"]'); if (kc) kc.value = perfilEd.metas.kcal ?? '';
+  const gk = app.querySelector('[data-acao="modo-macro"][data-v="gkg"]'); if (gk) gk.disabled = !num(perfilEd.peso);
+  atualizaMacros();
 }
 function campo(e) {
   const { ei, si, campo: c, campoEx, perfil, meta } = e.target.dataset, v = e.target.value;
   if (perfil) { perfilEd[perfil] = v; atualizaMetas(); }
-  else if (meta) perfilEd.metas[meta] = v;
+  else if (meta === 'kcal') {
+    // Em % as porcentagens ficam e os gramas acompanham a nova caloria; nos outros modos os gramas ficam.
+    const pct = perfilEd.modo === 'pct' && ['p', 'c', 'g'].map(k => num(app.querySelector(`[data-meta="${k}"]`)?.value));
+    perfilEd.metas.kcal = v;
+    if (pct) ['p', 'c', 'g'].forEach((k, i) => { perfilEd.metas[k] = paraGramas(pct[i], k, 'pct', ctxMacro()); });
+    atualizaMacros();
+  } else if (meta) { perfilEd.metas[meta] = paraGramas(num(v), meta, perfilEd.modo, ctxMacro()); atualizaMacros(meta); }
   else if (e.target.id === 'gramas') { itemEd.gramas = v; document.getElementById('previa').innerHTML = previaItem(); }
   else if (e.target.id === 'busca-alimento') { busca.texto = v; document.getElementById('lista-alimentos').innerHTML = listaAlimentos(); }
   else if (c) {
