@@ -183,4 +183,53 @@ assert.equal(renomear('Meu exercício'), 'Meu exercício');
   assert.equal(tempoCardio({ exercicios: [] }), 0);
 }
 
+// dieta: metas (contas conferidas à mão, ver dieta.js) e diário
+{
+  const { tmb, metas, chaveDia, somaDia, totais, recentesAlimentos, migrarDieta } = await import('./dieta.js');
+  const homem = { sexo: 'M', idade: 30, peso: 80, altura: 180 };
+  const mulher = { sexo: 'F', idade: 25, peso: 60, altura: 165 };
+
+  // Mifflin: 10·80 + 6.25·180 − 5·30 + 5 = 1780
+  assert.equal(tmb(homem), 1780);
+  // 10·60 + 6.25·165 − 5·25 − 161 = 1345.25
+  assert.equal(tmb(mulher), 1345.25);
+  // Katch-McArdle: 370 + 21.6·(80·0.85 = 68) = 1838.8
+  assert.ok(Math.abs(tmb({ ...homem, gordura: 15 }) - 1838.8) < 1e-9);
+
+  // 1780·1.55 = 2759; p 1.8·80 = 144; g 2759·0.25/9 = 76.6 → 77; c (2759−576−693)/4 = 372.5 → 373
+  assert.deepEqual(metas({ ...homem, atividade: 'moderado', objetivo: 'manter' }),
+    { tmb: 1780, gasto: 2759, kcal: 2759, p: 144, c: 373, g: 77 });
+  // 2759·0.8 = 2207.2 → 2207; p 176; g 61; c (2207−704−549)/4 = 238.5 → 239
+  assert.deepEqual(metas({ ...homem, atividade: 'moderado', objetivo: 'perder' }),
+    { tmb: 1780, gasto: 2759, kcal: 2207, p: 176, c: 239, g: 61 });
+  // 2759·1.1 = 3034.9 → 3035
+  assert.equal(metas({ ...homem, atividade: 'moderado', objetivo: 'ganhar' }).kcal, 3035);
+  // Piso na TMB: 1345.25·1.2·0.8 = 1291 < TMB → 1345
+  assert.equal(metas({ ...mulher, atividade: 'sedentario', objetivo: 'perder' }).kcal, 1345);
+
+  assert.throws(() => tmb({ ...homem, idade: 15 }), RangeError);
+  assert.throws(() => tmb({ ...homem, sexo: 'X' }), RangeError);
+  assert.throws(() => tmb({ ...homem, peso: NaN }), RangeError);
+  assert.throws(() => metas({ ...homem, atividade: 'x', objetivo: 'manter' }), RangeError);
+  assert.equal(somaDia('2026-12-31', 1), '2027-01-01');
+  assert.equal(somaDia('2026-03-01', -1), '2026-02-28');
+  const arroz = { nome: 'Arroz', gramas: 150, kcal: 128, p: 2.5, c: 28.1, g: 0.2 }, ovo = { nome: 'Ovo', gramas: '50', kcal: 146, p: 13.3, c: 0.6, g: 9.5 };
+  const tt = totais([arroz, ovo]);
+  assert.equal(Math.round(tt.kcal), 265); // 192 + 73
+  assert.ok(Math.abs(tt.p - (3.75 + 6.65)) < 1e-9);
+  assert.deepEqual(recentesAlimentos({ '2026-12-01': [arroz, ovo], '2026-12-02': [arroz] }), ['Arroz', 'Ovo']);
+  const agora = new Date(2026, 11, 21).getTime();
+  const md = migrarDieta({ metas: { kcal: 2000 }, dias: { '2026-01-01': [arroz], '2026-12-20': [ovo], '2026-12-19': [] } }, agora);
+  assert.deepEqual(Object.keys(md.dias), ['2026-12-20']); // mais de 6 meses e dia vazio saem
+  assert.equal(md.metas.kcal, 2000);
+  assert.deepEqual(migrarDieta({ alimentos: null, dias: { lixo: [arroz] } }, agora).alimentos, []);
+  assert.deepEqual(migrarDieta({ dias: { lixo: [arroz] } }, agora).dias, {});
+  assert.deepEqual(migrarDieta(undefined, agora), { perfil: null, metas: null, alimentos: [], dias: {} });
+  assert.equal(chaveDia(new Date(2026, 0, 5, 23, 59).getTime()), '2026-01-05');
+  // banco de alimentos: nomes únicos, números válidos
+  const { ALIMENTOS } = await import('./alimentos.js');
+  assert.equal(new Set(ALIMENTOS.map(a => a.nome)).size, ALIMENTOS.length);
+  for (const a of ALIMENTOS) for (const k of ['kcal', 'p', 'c', 'g']) assert.ok(Number.isFinite(a[k]) && a[k] >= 0, a.nome);
+}
+
 console.log('ok');

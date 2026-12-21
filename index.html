@@ -24,6 +24,7 @@
   body { margin: 0; background: var(--bg); color: var(--texto); font: 16px/1.4 -apple-system, system-ui, sans-serif;
          padding: var(--topo) 16px 0; -webkit-font-smoothing: antialiased; }
   main { padding-bottom: calc(var(--base) + 96px); }
+  body:has(.cardio-mini) main { padding-bottom: calc(var(--base) + 150px); } /* pílula do cardio não cobre o último botão */
   /* faixa da barra de status: sem ela o conteúdo rolado aparece por baixo do relógio no modo app */
   body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--topo); z-index: 9;
                  background: rgba(10, 11, 16, .82); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
@@ -247,6 +248,32 @@
   .mini-anel .trilha, .mini-anel .arco-s { stroke-width: 3.5; }
   .mini-anel .i { width: 18px; height: 18px; }
   #cardio.fixo .veu, #cardio.fixo .folha, #cardio.fixo .relogio-cardio, #cardio.fixo .marcas, #cardio.fixo .relogio-txt b, #cardio.fixo .cardio-mini { animation: none; }
+  /* Dieta */
+  .dia-nav { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 6px; } .dia-nav b { font-size: 17px; }
+  .kcal { position: relative; width: 190px; height: 190px; margin: 4px auto 0; }
+  .kcal svg { position: absolute; inset: 0; width: 100%; height: 100%; } .kcal circle { fill: none; }
+  .kcal .trilha { stroke-width: 10; }
+  .anel { stroke: url(#g-kcal); stroke-width: 10; stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; transform-box: fill-box; }
+  .anel.acima { stroke: var(--perigo); }
+  .kcal > div { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+  .kcal b { font-size: 36px; font-weight: 800; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
+  .kcal small { color: var(--fraco); font-size: 12px; }
+  .kcal-meta { text-align: center; color: var(--fraco); font-size: 14px; margin: 6px 0 4px; }
+  .macros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 12px 0 14px; border-bottom: 1px solid var(--linha); }
+  .macro span { display: block; font-size: 12px; color: var(--fraco); }
+  .macro b { font-size: 15px; font-variant-numeric: tabular-nums; } .macro small { color: var(--fraco); font-weight: 500; }
+  .macro .trilho { height: 6px; margin-top: 6px; }
+  .refeicao { border-bottom: 1px solid var(--linha); padding-bottom: 4px; }
+  .refeicao h2 { color: var(--texto); font-size: 17px; text-transform: none; letter-spacing: 0; margin: 18px 0 4px; }
+  .item-dieta { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 9px 4px; background: none; border-radius: 14px; }
+  .item-dieta span { display: flex; flex-direction: column; min-width: 0; } .item-dieta small { color: var(--fraco); font-size: 13px; }
+  .item-dieta > b { font-variant-numeric: tabular-nums; }
+  .grade { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  .com-un { position: relative; display: block; } .com-un small { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--fraco); pointer-events: none; }
+  .com-un .campo { padding-right: 52px; }
+  .stats.tres { grid-template-columns: repeat(3, auto); }
+  .pequeno { font-size: 13px; }
+  .abas button { padding: 7px 14px; }
   @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 </style>
 </head>

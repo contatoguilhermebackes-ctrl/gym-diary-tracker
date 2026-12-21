@@ -2,27 +2,34 @@ import {
   EXERCICIOS, MUSCULOS, EQUIPAMENTOS, novaSerie, rotulos, infoExercicio, migrar, podar, treinoDaRotina,
   atualizarRecordes, recordesDaSerie, textoRecorde, resumo, seriesAnteriores, iniciaDescanso, evolucao,
   evolucaoSemanal, divisaoMuscular, porSemana, exerciciosFeitos, recentes, historicoExercicio, finalizar, num, fmt,
-  recordesDoHistorico, norm, TIPOS_CARDIO, encerrarCardio, tempoCardio,
+  recordesDoHistorico, norm, DIA, RETENCAO_DIAS, TIPOS_CARDIO, encerrarCardio, tempoCardio,
 } from './logic.js';
+import { ALIMENTOS } from './alimentos.js';
+import {
+  ATIVIDADES, OBJETIVOS, AVISO, metas as calcularMetas, REFEICOES, chaveDia, msDia, somaDia, nutrientes, totais, recentesAlimentos, migrarDieta,
+} from './dieta.js';
 
 const CHAVE = 'treino-v1';
 const app = document.getElementById('app'), cardioEl = document.getElementById('cardio');
+let carregouMal = false; // antes de carregar(), que pode marcar
 let estado = carregar();
 let tela = { nome: estado.atual ? 'treino' : 'inicio' };
 let editando = 'treino'; // 'rotina' | 'treino': para onde vão os campos dos blocos de exercício
 let rascunho = null, rascunhoOriginal = ''; // rotina sendo editada; só vai para o estado ao salvar
 let picker = null; // { sel: [], troca: índice ou null, busca, eq, mu }
 let relog = { modo: 'timer', dur: 120 }, cron = { inicio: 0, acum: 0 };
-let audio = null, carregouMal = false;
+let audio = null;
+let dia = chaveDia(Date.now()), hojeVisto = dia, busca = null, itemEd = null, perfilEd = null; // aba Dieta: dia aberto, busca de alimento, item e metas em edição
 let cardioAberto = false; // painel do cardio aberto ou minimizado (só tela, não vai para o estado)
 
 // Sem `recordes` aqui: dados antigos sem esse campo têm os recordes reconstruídos em migrar().
-function novo() { return { treinos: [], atual: null, custom: [], rotinas: [], descanso: 90 }; }
+function novo() { return { treinos: [], atual: null, custom: [], rotinas: [], descanso: 90, dieta: migrarDieta(null, Date.now()) }; }
+function migrarTudo(e, agora) { return { ...migrar(e, agora), dieta: migrarDieta(e.dieta, agora) }; } // declaração: carregar() roda antes desta linha
 function carregar() {
   const bruto = localStorage.getItem(CHAVE);
   // Cópia única dos dados antes da primeira migração para o formato novo (dá para voltar atrás).
   if (bruto && !localStorage.getItem(`${CHAVE}-antes-v2`)) localStorage.setItem(`${CHAVE}-antes-v2`, bruto);
-  try { return migrar({ ...novo(), ...JSON.parse(bruto) }, Date.now()); }
+  try { return migrarTudo({ ...novo(), ...JSON.parse(bruto) }, Date.now()); }
   catch {
     carregouMal = true;
     if (bruto) { localStorage.setItem(`${CHAVE}-erro-${Date.now()}`, bruto); alert('Não foi possível ler os dados salvos. Uma cópia foi guardada.'); }
@@ -61,6 +68,9 @@ const I = {
   prancheta: svg('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h4"/>'),
   voltar: svg('<path d="M15 5l-7 7 7 7"/>'),
   baixo: svg('<path d="M6 9l6 6 6-6"/>'),
+  maca: svg('<path d="M12 8c-2-2-7-1.5-7 4 0 4 3 9 5 9 1 0 1.3-.6 2-.6s1 .6 2 .6c2 0 5-5 5-9 0-5.5-5-6-7-4zM12 8c0-2 1-4 3-5"/>'),
+  avancar: svg('<path d="M9 5l7 7-7 7"/>'),
+  alvo: svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8" fill="currentColor"/>'),
   cardio: svg('<path d="M3 12h4l2-5 4 10 2-5h6"/>'),
   esteira: svg('<circle cx="13" cy="4" r="1.8"/><path d="M9 14l2-5 3 2 2-1M11 9l-3 1M12 13l2 3M3 18h14l3-4M5 21h12"/>'),
   corrida: svg('<circle cx="15" cy="4" r="1.8"/><path d="M6 20l3-5 3 1 1-5-3-1-3 3M13 11l2 3 3 1M10 15l-1-4"/>'),
@@ -128,7 +138,7 @@ function grafico(pontos, campo, vazio = 'Faça pelo menos 2 treinos para ver o g
   </svg>`;
 }
 
-const abas = atual => `<nav class="abas">${[['inicio', 'Treino', I.halter], ['historico', 'Histórico', I.relogio], ['progresso', 'Progresso', I.grafico]]
+const abas = atual => `<nav class="abas">${[['inicio', 'Treino', I.halter], ['historico', 'Histórico', I.relogio], ['progresso', 'Progresso', I.grafico], ['dieta', 'Dieta', I.maca]]
   .map(([t, txt, ic]) => `<button class="${t === atual ? 'ativo' : ''}" data-acao="aba" data-t="${t}"${t === atual ? ' aria-current="page"' : ''}>${ic}<span>${txt}</span></button>`).join('')}</nav>`;
 
 function tabelaSimples(series) {
@@ -218,6 +228,55 @@ function recordesHtml(r) {
     ${porKg.length ? `<h2>Mais repetições por carga</h2><table class="simples"><thead><tr><th>KG</th><th>REPS</th></tr></thead>
       <tbody>${porKg.map(([k, n]) => `<tr><td>${fmt(k)}</td><td>${+n}</td></tr>`).join('')}</tbody></table>` : ''}`;
 }
+
+// --- Dieta ---
+const achaAlimento = nome => estado.dieta.alimentos.find(a => a.nome === nome) || ALIMENTOS.find(a => a.nome === nome);
+const nomeDia = k => { const h = chaveDia(Date.now()); return k === h ? 'Hoje' : k === somaDia(h, -1) ? 'Ontem' : data(msDia(k)); };
+function anelKcal(consumido, meta) {
+  const resta = Math.round(meta - consumido);
+  return `<div class="kcal"><svg viewBox="0 0 120 120" aria-hidden="true">
+      <defs><linearGradient id="g-kcal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b7bff"/><stop offset="1" stop-color="#8b5cff"/></linearGradient></defs>
+      <circle class="trilha" cx="60" cy="60" r="52"/>
+      <circle class="traco anel${resta < 0 ? ' acima' : ''}" cx="60" cy="60" r="52" pathLength="1" style="stroke-dashoffset:${1 - Math.min(1, consumido / meta)}"/></svg>
+    <div><b>${fmt(Math.abs(resta))}</b><small>${resta < 0 ? 'kcal acima da meta' : 'kcal restantes'}</small></div></div>
+    <p class="kcal-meta">Meta ${fmt(meta)} · Consumido ${fmt(Math.round(consumido))} kcal</p>`;
+}
+const macro = (rot, v, meta) => `<div class="macro"><span>${rot}</span><b>${Math.round(v)}<small> / ${fmt(meta)} g</small></b>
+  <div class="trilho"><i style="width:${meta ? Math.min(100, v / meta * 100) : 0}%"></i></div></div>`;
+function listaAlimentos() {
+  const palavras = norm(busca.texto).split(/\s+/).filter(Boolean), todos = [...estado.dieta.alimentos, ...ALIMENTOS];
+  const linha = a => `<button class="item-ex" data-acao="escolher-alimento" data-nome="${esc(a.nome)}"><span><b>${esc(a.nome)}</b>
+    <small>${fmt(a.kcal)} kcal · P ${fmt(a.p)} · C ${fmt(a.c)} · G ${fmt(a.g)} em 100 g</small></span></button>`;
+  if (palavras.length) {
+    const achados = todos.filter(a => { const n = norm(a.nome); return palavras.every(w => n.includes(w)); })
+      .sort((a, b) => norm(b.nome).startsWith(palavras[0]) - norm(a.nome).startsWith(palavras[0]));
+    return achados.map(linha).join('') || '<p class="vazio">Nada encontrado. Toque em Criar.</p>';
+  }
+  const rec = recentesAlimentos(estado.dieta.dias).slice(0, 12).map(achaAlimento).filter(Boolean);
+  return (rec.length ? `<h2>Recentes</h2>${rec.map(linha).join('')}<h2>Todos os alimentos</h2>` : '')
+    + [...todos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(linha).join('');
+}
+const previaItem = () => { const n = nutrientes(itemEd); return statsHtml([['Calorias', Math.round(n.kcal)], ['Proteína', `${fmt(n.p)} g`], ['Carbo', `${fmt(n.c)} g`], ['Gordura', `${fmt(n.g)} g`]]); };
+function folhaItem() {
+  const x = itemEd, a = achaAlimento(x.nome), rapido = g => `<button class="chip" data-acao="gramas-rapido" data-g="${g.g}" data-manter>${esc(g.nome)}</button>`;
+  return `<p class="folha-titulo">${esc(x.nome)} · ${esc(REFEICOES[x.r])}</p>
+    <label class="rotulo">Quantidade (g)<input id="gramas" class="campo" inputmode="decimal" value="${esc(x.gramas)}" autocomplete="off"></label>
+    <div class="chips">${[...(a?.porcao ? [{ nome: `${a.porcao.nome} (${fmt(a.porcao.g)} g)`, g: a.porcao.g }] : []), { nome: '100 g', g: 100 }, { nome: '200 g', g: 200 }].map(rapido).join('')}</div>
+    <div class="stats" id="previa">${previaItem()}</div>
+    <button class="primario" data-acao="salvar-item" data-manter>${x.i == null ? 'Adicionar' : 'Salvar'}</button>
+    ${x.i != null ? opcao('Remover', 'remover-item', '', 'perigo') : ''}`;
+}
+// Metas a partir do perfil em edição; { erro } se faltar dado ou estiver fora da faixa.
+function calculoMetas(p) {
+  try {
+    return calcularMetas({ sexo: p.sexo, idade: num(p.idade), peso: num(p.peso), altura: num(p.altura),
+      gordura: String(p.gordura ?? '').trim() ? num(p.gordura) : undefined, atividade: p.atividade, objetivo: p.objetivo });
+  } catch (e) { return { erro: e.message }; }
+}
+const calculoHtml = r => r.erro ? `<p class="fraco pequeno">Para calcular: ${esc(r.erro)}.</p>`
+  : `<div class="stats tres">${statsHtml([['TMB', `${fmt(r.tmb)} kcal`], ['Gasto diário', `${fmt(r.gasto)} kcal`], ['Meta', `${fmt(r.kcal)} kcal`]])}</div>`;
+const notaMetas = p => `TMB por Mifflin-St Jeor (Katch-McArdle se informar a gordura). Proteína ${fmt(OBJETIVOS.find(o => o.id === p.objetivo)?.proteina ?? 1.8)} g/kg, gordura 25% das calorias, carboidrato no restante. ${AVISO} Ajuste depois de 2 a 3 semanas olhando o peso real.`;
+const campoNum = (attr, k, rot, un, v) => `<label class="rotulo">${rot}<span class="com-un"><input class="campo" inputmode="decimal" ${attr}="${k}" value="${esc(v)}" autocomplete="off"><small>${un}</small></span></label>`;
 
 const telas = {
   inicio() {
@@ -375,6 +434,65 @@ const telas = {
       <h2>Grupos musculares</h2>${barras(divisaoMuscular(t, info))}`;
   },
 
+  dieta() {
+    const d = estado.dieta, itens = d.dias[dia] || [], t = totais(itens), m = d.metas, hoje = chaveDia(Date.now());
+    return `
+      <header class="topo-grande"><h1>Dieta</h1></header>
+      <div class="dia-nav"><button class="icone" data-acao="dia" data-d="-1" aria-label="Dia anterior"${somaDia(dia, -1) < chaveDia(Date.now() - RETENCAO_DIAS * DIA) ? ' disabled' : ''}>${I.voltar}</button><b>${nomeDia(dia)}</b>
+        <button class="icone" data-acao="dia" data-d="1" aria-label="Próximo dia"${dia >= hoje ? ' disabled' : ''}>${I.avancar}</button></div>
+      ${m ? `${anelKcal(t.kcal, m.kcal)}<div class="macros">${macro('Proteína', t.p, m.p)}${macro('Carboidrato', t.c, m.c)}${macro('Gordura', t.g, m.g)}</div>`
+        : `<button class="bloco" data-acao="metas">${I.alvo} Definir metas (TMB e macros)</button>
+           <p class="fraco pequeno">Total do dia: ${fmt(Math.round(t.kcal))} kcal · P ${fmt(t.p)} g · C ${fmt(t.c)} g · G ${fmt(t.g)} g</p>`}
+      ${REFEICOES.map((nome, r) => {
+        const its = itens.map((x, i) => [x, i]).filter(([x]) => x.r === r);
+        return `<section class="refeicao"><div class="titulo-linha"><h2>${nome}</h2><span class="fraco">${fmt(Math.round(totais(its.map(([x]) => x)).kcal))} kcal</span></div>
+          ${its.map(([x, i]) => { const n = nutrientes(x); return `<button class="item-dieta" data-acao="editar-item" data-i="${i}"><span><b>${esc(x.nome)}</b>
+            <small>${fmt(x.gramas)} g · P ${fmt(n.p)} · C ${fmt(n.c)} · G ${fmt(n.g)}</small></span><b>${fmt(Math.round(n.kcal))}</b></button>`; }).join('')}
+          <button class="link destaque" data-acao="add-alimento" data-r="${r}">+ Adicionar alimento</button></section>`;
+      }).join('')}
+      ${m ? `<button class="secundario com-icone" data-acao="metas">${I.alvo} Editar metas</button>` : ''}
+      ${abas('dieta')}`;
+  },
+
+  metas() {
+    const p = perfilEd, sel = (k, lista) => `<select class="campo" data-perfil="${k}">${lista.map(o => `<option value="${o.id}"${o.id === p[k] ? ' selected' : ''}>${esc(o.nome)}${o.descricao ? `: ${esc(o.descricao)}` : ''}</option>`).join('')}</select>`;
+    return `
+      <header><button class="link destaque" data-acao="aba" data-t="dieta">Cancelar</button><h1>Metas</h1>
+        <button class="pill" data-acao="salvar-metas">Salvar</button></header>
+      <div class="segmentos largo">${[['M', 'Homem'], ['F', 'Mulher']].map(([v, t]) =>
+        `<button class="${p.sexo === v ? 'ativo' : ''}" data-acao="sexo" data-v="${v}">${t}</button>`).join('')}</div>
+      <div class="grade">${campoNum('data-perfil', 'idade', 'Idade', 'anos', p.idade)}${campoNum('data-perfil', 'peso', 'Peso', 'kg', p.peso)}
+        ${campoNum('data-perfil', 'altura', 'Altura', 'cm', p.altura)}${campoNum('data-perfil', 'gordura', 'Gordura (opcional)', '%', p.gordura)}</div>
+      <label class="rotulo">Nível de atividade${sel('atividade', ATIVIDADES)}</label>
+      <label class="rotulo">Objetivo${sel('objetivo', OBJETIVOS)}</label>
+      <div id="calculo">${calculoHtml(calculoMetas(p))}</div>
+      <h2>Metas diárias (pode ajustar)</h2>
+      <div class="grade">${campoNum('data-meta', 'kcal', 'Calorias', 'kcal', p.metas.kcal)}${campoNum('data-meta', 'p', 'Proteína', 'g', p.metas.p)}
+        ${campoNum('data-meta', 'c', 'Carboidrato', 'g', p.metas.c)}${campoNum('data-meta', 'g', 'Gordura', 'g', p.metas.g)}</div>
+      <p class="fraco pequeno" id="nota-metas">${notaMetas(p)}</p>`;
+  },
+
+  alimento() {
+    return `
+      <header><button class="link destaque" data-acao="aba" data-t="dieta">Cancelar</button><h1>${esc(REFEICOES[busca.r])}</h1>
+        <button class="link destaque" data-acao="criar-alimento">Criar</button></header>
+      <input id="busca-alimento" class="campo" type="search" placeholder="Buscar alimento" value="${esc(busca.texto)}" autocomplete="off">
+      <div id="lista-alimentos">${listaAlimentos()}</div>
+      <p class="fraco pequeno">Valores por 100 g: TACO (NEPA/UNICAMP) e USDA FoodData Central.</p>`;
+  },
+
+  'criar-alimento'() {
+    return `
+      <header><button class="link destaque" data-acao="voltar-alimento">Cancelar</button><h1>Criar alimento</h1>
+        <button class="link destaque" data-acao="salvar-alimento">Salvar</button></header>
+      <label class="rotulo">Nome<input id="al-nome" class="campo" value="${esc(busca.texto)}" autocomplete="off"></label>
+      <h2>Valores em 100 g</h2>
+      <div class="grade">${[['kcal', 'Calorias', 'kcal'], ['p', 'Proteína', 'g'], ['c', 'Carboidrato', 'g'], ['g', 'Gordura', 'g']].map(([k, rot, un]) =>
+        campoNum('data-novo', k, rot, un, '')).join('')}
+        ${campoNum('data-novo', 'porcao', 'Porção (opcional)', 'g', '')}</div>
+      <p class="fraco pequeno">Copie da tabela nutricional da embalagem. Se ela mostra por porção, divida pela porção e multiplique por 100.</p>`;
+  },
+
   progresso() {
     const ts = estado.treinos, sem = porSemana(ts), N = window.Notification;
     const nomes = [...new Set([...Object.keys(estado.recordes), ...exerciciosFeitos(ts)])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -435,8 +553,8 @@ function desenharCardio(fixo) {
 }
 // Direção da entrada: abas deslizam para o lado da aba escolhida, telas mais fundas entram pela direita,
 // voltar entra pela esquerda, treino/seletor/resumo sobem.
-const ABAS = ['inicio', 'historico', 'progresso'], MODAIS = ['treino', 'escolher', 'criar-ex', 'resumo'];
-const NIVEL = { ver: 1, detalhe: 1, rotina: 2, treino: 2, escolher: 3, resumo: 3, 'criar-ex': 4 };
+const ABAS = ['inicio', 'historico', 'progresso', 'dieta'], MODAIS = ['treino', 'escolher', 'criar-ex', 'resumo', 'alimento', 'criar-alimento', 'metas'];
+const NIVEL = { ver: 1, detalhe: 1, rotina: 2, treino: 2, escolher: 3, resumo: 3, 'criar-ex': 4, metas: 2, alimento: 2, 'criar-alimento': 3 };
 function direcao(de, para) {
   if (de === para) return 'fade';
   if (ABAS.includes(de) && ABAS.includes(para)) return ABAS.indexOf(para) > ABAS.indexOf(de) ? 'dir' : 'esq';
@@ -639,6 +757,60 @@ const acoes = {
     salvar(); ir('historico');
   },
 
+  dia(b) { dia = somaDia(dia, +b.dataset.d); render(); },
+  metas() {
+    const d = estado.dieta;
+    perfilEd = { sexo: 'M', idade: '', peso: '', altura: '', gordura: '', atividade: 'moderado', objetivo: 'manter', ...d.perfil, metas: { ...d.metas } };
+    ir('metas');
+  },
+  sexo(b) { perfilEd.sexo = b.dataset.v; atualizaMetas(); render(); },
+  'salvar-metas'() {
+    const m = perfilEd.metas, kcal = num(m.kcal);
+    if (!(kcal >= 800 && kcal <= 8000)) return alert('Calorias da meta devem estar entre 800 e 8000. Preencha o perfil ou ajuste a meta.');
+    if (['p', 'c', 'g'].some(k => !(num(m[k]) >= 0))) return alert('Confira as metas de macros.');
+    const { metas, ...perfil } = perfilEd;
+    estado.dieta.perfil = perfil;
+    estado.dieta.metas = { kcal, p: num(m.p), c: num(m.c), g: num(m.g) };
+    salvar(); ir('dieta');
+  },
+  'add-alimento'(b) { busca = { r: +b.dataset.r, texto: '' }; ir('alimento'); },
+  'escolher-alimento'(b) {
+    const a = achaAlimento(b.dataset.nome);
+    itemEd = { i: null, r: busca.r, nome: a.nome, gramas: a.porcao?.g || 100, kcal: a.kcal, p: a.p, c: a.c, g: a.g };
+    folha(folhaItem());
+  },
+  'editar-item'(b) { itemEd = { ...estado.dieta.dias[dia][b.dataset.i], i: +b.dataset.i }; folha(folhaItem()); },
+  'gramas-rapido'(b) {
+    itemEd.gramas = +b.dataset.g; document.getElementById('gramas').value = itemEd.gramas;
+    document.getElementById('previa').innerHTML = previaItem();
+  },
+  'salvar-item'() {
+    const { i, ...x } = itemEd;
+    x.gramas = num(x.gramas);
+    if (!(x.gramas > 0)) return alert('Informe a quantidade em gramas.');
+    const l = estado.dieta.dias[dia] ??= [];
+    if (i == null) l.push(x); else l[i] = x;
+    salvar();
+    if (tela.nome === 'dieta') render(); else ir('dieta');
+  },
+  'remover-item'() {
+    const l = estado.dieta.dias[dia];
+    l.splice(itemEd.i, 1); if (!l.length) delete estado.dieta.dias[dia];
+    salvar(); render();
+  },
+  'criar-alimento'() { ir('criar-alimento'); },
+  'voltar-alimento'() { ir('alimento'); },
+  'salvar-alimento'() {
+    const nome = document.getElementById('al-nome').value.trim(), v = k => num(app.querySelector(`[data-novo="${k}"]`).value);
+    if (!nome) return alert('Dê um nome para o alimento.');
+    if ([...ALIMENTOS, ...estado.dieta.alimentos].some(a => norm(a.nome) === norm(nome))) return alert('Já existe um alimento com esse nome.');
+    if (!(v('kcal') > 0)) return alert('Informe as calorias em 100 g.');
+    const a = { nome, categoria: 'Meus alimentos', kcal: v('kcal'), p: v('p'), c: v('c'), g: v('g') };
+    if (v('porcao') > 0) a.porcao = { nome: '1 porção', g: v('porcao') };
+    estado.dieta.alimentos.push(a); salvar();
+    busca.texto = ''; ir('alimento'); acoes['escolher-alimento']({ dataset: { nome } });
+  },
+
   'nova-rotina'() { abrirEditor({ i: null, nome: '', exercicios: [] }); },
   'editar-rotina'(b) { abrirEditor({ i: +b.dataset.i, ...structuredClone(estado.rotinas[b.dataset.i]) }); },
   'duplicar-rotina'(b) {
@@ -687,9 +859,23 @@ function clique(e) {
 app.addEventListener('click', clique);
 cardioEl.addEventListener('click', clique);
 
+// Recalcula as metas sugeridas quando muda o perfil (sobrescreve o que foi ajustado à mão).
+function atualizaMetas() {
+  const r = calculoMetas(perfilEd);
+  if (!r.erro) perfilEd.metas = { kcal: r.kcal, p: r.p, c: r.c, g: r.g };
+  const el = document.getElementById('calculo');
+  if (!el) return;
+  el.innerHTML = calculoHtml(r);
+  document.getElementById('nota-metas').textContent = notaMetas(perfilEd);
+  for (const [k, v] of Object.entries(perfilEd.metas)) { const i = app.querySelector(`[data-meta="${k}"]`); if (i) i.value = v; }
+}
 function campo(e) {
-  const { ei, si, campo: c, campoEx } = e.target.dataset, v = e.target.value;
-  if (c) {
+  const { ei, si, campo: c, campoEx, perfil, meta } = e.target.dataset, v = e.target.value;
+  if (perfil) { perfilEd[perfil] = v; atualizaMetas(); }
+  else if (meta) perfilEd.metas[meta] = v;
+  else if (e.target.id === 'gramas') { itemEd.gramas = v; document.getElementById('previa').innerHTML = previaItem(); }
+  else if (e.target.id === 'busca-alimento') { busca.texto = v; document.getElementById('lista-alimentos').innerHTML = listaAlimentos(); }
+  else if (c) {
     alvo().exercicios[ei].series[si][c] = v; salvar();
     if (tela.nome === 'treino') document.getElementById('stats').innerHTML = statsTreino(estado.atual);
   } else if (campoEx) { alvo().exercicios[ei][campoEx] = campoEx === 'descanso' ? +v : v; salvar(); }
@@ -706,8 +892,8 @@ app.addEventListener('change', async e => {
   try {
     const dados = JSON.parse(await e.target.files[0].text());
     if (!Array.isArray(dados.treinos) || !dados.treinos.every(t => Array.isArray(t.exercicios))) throw 0;
-    if (!confirm(`Substituir os dados atuais por ${dados.treinos.length} treinos do backup?`)) return;
-    estado = migrar({ ...novo(), ...dados }, Date.now()); salvar(); ir('inicio');
+    if (!confirm(`Substituir os dados atuais (treinos, rotinas e dieta) por ${dados.treinos.length} treinos do backup?`)) return;
+    estado = migrarTudo({ ...novo(), ...dados }, Date.now()); salvar(); ir('inicio');
   } catch { alert('Arquivo de backup inválido.'); }
 });
 
@@ -734,6 +920,12 @@ if (!carregouMal) salvar(); // grava a migração/poda feita ao carregar; não s
 render();
 desenharCardio(true);
 // iOS pausa a página em segundo plano: ao voltar, redesenha para os arcos acompanharem o tempo real.
-document.addEventListener('visibilitychange', () => { if (!document.hidden) desenharCardio(true); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  desenharCardio(true);
+  // App fica vivo em segundo plano: se virou o dia, a Dieta que estava em "Hoje" passa para o dia novo.
+  const h = chaveDia(Date.now());
+  if (h !== hojeVisto) { if (dia === hojeVisto) dia = h; hojeVisto = h; if (tela.nome === 'dieta') render(); }
+});
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

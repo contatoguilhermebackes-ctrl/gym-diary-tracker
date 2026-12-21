@@ -18,6 +18,8 @@ O usuário usa Windows (sem Mac/Xcode) e não quer publicar na App Store. Opçõ
 - `index.html` — shell, CSS inline (tema escuro, safe-area do iPhone, inputs/selects 16px para evitar zoom no iOS), `#avisos` (banners de recorde fora do `#app`).
 - `app.js` — telas (`inicio`, `ver` = detalhe da rotina, `rotina` = editor, `escolher` = seletor de exercícios, `criar-ex`, `treino`, `resumo`, `historico`, `detalhe`, `progresso`), abas Treino/Histórico/Progresso, folhas (menus ⋯, tipo de série, relógio) inseridas no DOM sem re-render, ações por delegação (`data-acao`; `data-manter` = não fecha a folha). `editando` diz se os blocos de exercício escrevem no `rascunho` da rotina ou no `estado.atual`.
 - `logic.js` — regras puras: migração, poda de ~6 meses (`RETENCAO_DIAS` 183), tipos/numeração de série, recordes, evolução por exercício e por semana, divisão muscular, agregações dos gráficos.
+- `dieta.js` — metas (TMB Mifflin-St Jeor / Katch-McArdle se informar % de gordura, fatores de atividade, objetivo −20%/0/+10%, nunca abaixo da TMB; proteína 2,2 g/kg perdendo e 1,8 g/kg nos outros, gordura 25% das kcal, carboidrato no resto) e diário (chave do dia `AAAA-MM-DD` no fuso do aparelho, totais, recentes, `migrarDieta` com a mesma retenção do histórico).
+- `alimentos.js` — 373 alimentos por 100 g: TACO 4ª ed. (NEPA/UNICAMP, reprodução permitida citando a fonte) e USDA FoodData Central (domínio público) para o que falta na TACO. Gerado por script a partir das tabelas; não digitar valores à mão.
 - `exercicios.js` — banco de exercícios (`MUSCULOS`, `EQUIPAMENTOS`, `EXERCICIOS` = `{ nome, equipamento, musculo, secundarios }`), nomes genéricos em pt-BR.
 - `test.js` — testes com `node:assert`; rodar `node test.js` (espera `ok`).
 - `sw.js` — service worker: responde do cache e atualiza em segundo plano; apaga caches antigos ao ativar. Ao adicionar arquivos, incluir em `ARQUIVOS`; trocar `CACHE` para forçar atualização.
@@ -31,7 +33,10 @@ O usuário usa Windows (sem Mac/Xcode) e não quer publicar na App Store. Opçõ
   rotinas: [{ nome, exercicios: [{ nome, descanso (s, 0 = padrão), nota, series: [{ kg, reps, tipo }] }] }],
   custom: [{ nome, equipamento, musculo, secundarios }],
   recordes: { [nome]: { maxKg, repsPorKg: { kg: reps }, melhorVolumeSerie, melhor1RM, melhorVolumeTreino, maxReps, repsTreino } },
-  descanso: 90 }
+  descanso: 90,
+  dieta: { perfil: { sexo, idade, peso, altura, gordura, atividade, objetivo } | null, metas: { kcal, p, c, g } | null,
+           dias: { 'AAAA-MM-DD': [{ r (índice da refeição), nome, gramas, kcal, p, c, g (por 100 g, copiados do alimento) }] },
+           alimentos: [{ nome, categoria, kcal, p, c, g, porcao? }] } }
 ```
 - `tipo`: `normal` | `aquecimento` (W) | `falha` (F) | `drop` (D). kg/reps ficam como texto digitado; `num()` aceita vírgula.
 - `carregar()` passa tudo por `migrar()` (idempotente): rotina antiga `series: <número>` vira N séries vazias; série sem `tipo` vira `normal`; `custom` em texto vira objeto; nomes do histórico fora do banco viram exercício próprio (músculo "Outro"); `recordes` ausente é reconstruído do histórico inteiro antes da poda. Se a leitura falhar, o texto original é guardado em `treino-v1-erro-<data>`.
@@ -50,6 +55,8 @@ O usuário usa Windows (sem Mac/Xcode) e não quer publicar na App Store. Opçõ
 
 - Cardio (Esteira, Corrida (rua), Bicicleta — `TIPOS_CARDIO`): "Iniciar cardio" na aba Treino e na tela do treino. Painel em `#cardio` (fora do `#app`, não re-renderiza com as telas): relógio SVG com arco de segundos e de minutos animados por CSS (atraso negativo `--s`/`--m`), Minimizar vira pílula flutuante acima das abas. Encerrar: com treino em andamento entra em `atual.cardio`; sem treino vira um item do histórico só com cardio (`exercicios: []`). Concluir o treino encerra o cardio junto; `finalizar` aceita treino só com cardio e puxa o `inicio` para o começo do cardio (conta no tempo do treino). Descartar o treino descarta o cardio em andamento.
 
+- Dieta (aba Dieta, última da barra): setas por dia (não passa de hoje), anel de kcal (meta − consumido), barras de P/C/G, 5 refeições (Café da manhã, Almoço, Lanche, Jantar, Ceia). "+ Adicionar alimento" abre busca (todas as palavras, sem acento; recentes no topo) → folha com gramas, porção do alimento, 100 g/200 g e prévia → Adicionar. Tocar no item edita gramas ou remove. "Criar" cadastra alimento próprio por 100 g. Metas: perfil → TMB, gasto e meta calculados; os 4 valores ficam editáveis (mudar o perfil recalcula e sobrescreve). `carregar()`/importar passam por `migrarTudo` = `migrar` + `migrarDieta`.
+
 ## Limitações conhecidas
 - Dados só no aparelho; apagar o app da tela de início apaga os dados — exportar backup.
 - Atualização aparece no iPhone só na segunda abertura após o push (cache do service worker).
@@ -58,7 +65,7 @@ O usuário usa Windows (sem Mac/Xcode) e não quer publicar na App Store. Opçõ
 - Não testado em iPhone real; telas conferidas no navegador embutido (390×844). Registro do service worker não pôde ser testado nesse ambiente.
 
 ## Fora do escopo por enquanto
-Superséries, faixa de reps (8–12), pastas de rotinas, exercícios de tempo/distância, atualizar a rotina com os valores do treino, salvar treino livre como rotina, seção Explorar.
+Dieta: favoritos, copiar refeição de outro dia, água, registro de peso, gráficos da dieta, leitor de código de barras, renomear refeições. Superséries, faixa de reps (8–12), pastas de rotinas, exercícios de tempo/distância, atualizar a rotina com os valores do treino, salvar treino livre como rotina, seção Explorar.
 
 ## Visual (dez/2026)
 - Nome no iPhone: GDT (`apple-mobile-web-app-title`, `short_name`). Ícone `gdt-*.png` (nome novo para o iOS não reaproveitar o antigo; o ícone só muda se remover e adicionar de novo à Tela de Início — exportar backup antes, porque remover apaga os dados).
