@@ -224,7 +224,7 @@ assert.equal(renomear('Meu exercício'), 'Meu exercício');
   assert.equal(md.metas.kcal, 2000);
   assert.deepEqual(migrarDieta({ alimentos: null, dias: { lixo: [arroz] } }, agora).alimentos, []);
   assert.deepEqual(migrarDieta({ dias: { lixo: [arroz] } }, agora).dias, {});
-  assert.deepEqual(migrarDieta(undefined, agora), { perfil: null, metas: null, alimentos: [], dias: {} });
+  assert.deepEqual(migrarDieta(undefined, agora), { perfil: null, metas: null, alimentos: [], favoritos: [], dias: {} });
   assert.equal(chaveDia(new Date(2026, 0, 5, 23, 59).getTime()), '2026-01-05');
   // banco de alimentos: nomes únicos, números válidos
   const { ALIMENTOS } = await import('./alimentos.js');

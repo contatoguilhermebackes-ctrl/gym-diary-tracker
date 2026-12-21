@@ -79,5 +79,6 @@ export const recentesAlimentos = dias => [...new Set(Object.keys(dias).sort().fl
 export function migrarDieta(d, agora) {
   const lim = chaveDia(agora - RETENCAO_DIAS * DIA), dias = {};
   for (const [k, v] of Object.entries(d?.dias || {})) if (/^\d{4}-\d\d-\d\d$/.test(k) && k >= lim && Array.isArray(v) && v.length) dias[k] = v;
-  return { perfil: null, metas: null, ...d, alimentos: Array.isArray(d?.alimentos) ? d.alimentos : [], dias }; // backup corrompido não quebra a tela
+  return { perfil: null, metas: null, ...d, alimentos: Array.isArray(d?.alimentos) ? d.alimentos : [],
+    favoritos: Array.isArray(d?.favoritos) ? d.favoritos : [], dias }; // backup corrompido não quebra a tela
 }

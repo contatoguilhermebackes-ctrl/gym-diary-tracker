@@ -19,7 +19,7 @@ let rascunho = null, rascunhoOriginal = ''; // rotina sendo editada; só vai par
 let picker = null; // { sel: [], troca: índice ou null, busca, eq, mu }
 let relog = { modo: 'timer', dur: 120 }, cron = { inicio: 0, acum: 0 };
 let audio = null;
-let dia = chaveDia(Date.now()), hojeVisto = dia, busca = null, itemEd = null, perfilEd = null; // aba Dieta: dia aberto, busca de alimento, item e metas em edição
+let dia = chaveDia(Date.now()), hojeVisto = dia, busca = null, abaAlimento = 'todos', itemEd = null, perfilEd = null; // aba Dieta: dia aberto, busca de alimento, item e metas em edição
 let cardioAberto = false; // painel do cardio aberto ou minimizado (só tela, não vai para o estado)
 
 // Sem `recordes` aqui: dados antigos sem esse campo têm os recordes reconstruídos em migrar().
@@ -70,6 +70,7 @@ const I = {
   baixo: svg('<path d="M6 9l6 6 6-6"/>'),
   maca: svg('<path d="M12 8c-2-2-7-1.5-7 4 0 4 3 9 5 9 1 0 1.3-.6 2-.6s1 .6 2 .6c2 0 5-5 5-9 0-5.5-5-6-7-4zM12 8c0-2 1-4 3-5"/>'),
   avancar: svg('<path d="M9 5l7 7-7 7"/>'),
+  estrela: svg('<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/>'),
   alvo: svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8" fill="currentColor"/>'),
   cardio: svg('<path d="M3 12h4l2-5 4 10 2-5h6"/>'),
   esteira: svg('<circle cx="13" cy="4" r="1.8"/><path d="M9 14l2-5 3 2 2-1M11 9l-3 1M12 13l2 3M3 18h14l3-4M5 21h12"/>'),
@@ -244,14 +245,18 @@ function anelKcal(consumido, meta) {
 const macro = (rot, v, meta) => `<div class="macro"><span>${rot}</span><b>${Math.round(v)}<small> / ${fmt(meta)} g</small></b>
   <div class="trilho"><i style="width:${meta ? Math.min(100, v / meta * 100) : 0}%"></i></div></div>`;
 function listaAlimentos() {
-  const palavras = norm(busca.texto).split(/\s+/).filter(Boolean), todos = [...estado.dieta.alimentos, ...ALIMENTOS];
-  const linha = a => `<button class="item-ex" data-acao="escolher-alimento" data-nome="${esc(a.nome)}"><span><b>${esc(a.nome)}</b>
-    <small>${fmt(a.kcal)} kcal · P ${fmt(a.p)} · C ${fmt(a.c)} · G ${fmt(a.g)} em 100 g</small></span></button>`;
+  const palavras = norm(busca.texto).split(/\s+/).filter(Boolean), favs = estado.dieta.favoritos;
+  const todos = abaAlimento === 'favoritos' ? favs.map(achaAlimento).filter(Boolean) : [...estado.dieta.alimentos, ...ALIMENTOS];
+  const linha = a => { const f = favs.includes(a.nome); return `<div class="linha-al"><button class="item-ex" data-acao="escolher-alimento" data-nome="${esc(a.nome)}"><span><b>${esc(a.nome)}</b>
+    <small>${fmt(a.kcal)} kcal · P ${fmt(a.p)} · C ${fmt(a.c)} · G ${fmt(a.g)} em 100 g</small></span></button>
+    <button class="mais estrela${f ? ' on' : ''}" data-acao="favoritar" data-nome="${esc(a.nome)}" aria-pressed="${f}" aria-label="${f ? 'Tirar dos favoritos' : 'Favoritar'}">${I.estrela}</button></div>`; };
+  if (abaAlimento === 'favoritos' && !todos.length) return '<p class="vazio">Nenhum favorito ainda. Toque na estrela de um alimento em Todos.</p>';
   if (palavras.length) {
     const achados = todos.filter(a => { const n = norm(a.nome); return palavras.every(w => n.includes(w)); })
       .sort((a, b) => norm(b.nome).startsWith(palavras[0]) - norm(a.nome).startsWith(palavras[0]));
     return achados.map(linha).join('') || '<p class="vazio">Nada encontrado. Toque em Criar.</p>';
   }
+  if (abaAlimento === 'favoritos') return todos.map(linha).join(''); // na ordem em que foram favoritados
   const rec = recentesAlimentos(estado.dieta.dias).slice(0, 12).map(achaAlimento).filter(Boolean);
   return (rec.length ? `<h2>Recentes</h2>${rec.map(linha).join('')}<h2>Todos os alimentos</h2>` : '')
     + [...todos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(linha).join('');
@@ -477,6 +482,8 @@ const telas = {
       <header><button class="link destaque" data-acao="aba" data-t="dieta">Cancelar</button><h1>${esc(REFEICOES[busca.r])}</h1>
         <button class="link destaque" data-acao="criar-alimento">Criar</button></header>
       <input id="busca-alimento" class="campo" type="search" placeholder="Buscar alimento" value="${esc(busca.texto)}" autocomplete="off">
+      <div class="segmentos largo">${[['todos', 'Todos'], ['favoritos', `${I.estrela} Favoritos`]].map(([v, t]) =>
+        `<button class="${abaAlimento === v ? 'ativo' : ''}" data-acao="aba-alimento" data-v="${v}">${t}</button>`).join('')}</div>
       <div id="lista-alimentos">${listaAlimentos()}</div>
       <p class="fraco pequeno">Valores por 100 g: TACO (NEPA/UNICAMP) e USDA FoodData Central.</p>`;
   },
@@ -772,6 +779,16 @@ const acoes = {
     estado.dieta.perfil = perfil;
     estado.dieta.metas = { kcal, p: num(m.p), c: num(m.c), g: num(m.g) };
     salvar(); ir('dieta');
+  },
+  'aba-alimento'(b) {
+    abaAlimento = b.dataset.v;
+    app.querySelectorAll('[data-acao="aba-alimento"]').forEach(x => x.classList.toggle('ativo', x === b));
+    document.getElementById('lista-alimentos').innerHTML = listaAlimentos();
+  },
+  favoritar(b) {
+    const l = estado.dieta.favoritos, n = b.dataset.nome, i = l.indexOf(n);
+    if (i < 0) l.push(n); else l.splice(i, 1);
+    salvar(); document.getElementById('lista-alimentos').innerHTML = listaAlimentos();
   },
   'add-alimento'(b) { busca = { r: +b.dataset.r, texto: '' }; ir('alimento'); },
   'escolher-alimento'(b) {
