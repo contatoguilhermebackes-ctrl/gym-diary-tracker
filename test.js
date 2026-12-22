@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   volume, seriesAnteriores, finalizar, encerrarCardio, tempoCardio, treinoDaRotina, exerciciosFeitos, historicoExercicio, rotulos, migrar,
   atualizarRecordes, recordesDaSerie, recordesDoHistorico, evolucaoSemanal, podar, divisaoMuscular, evolucao,
-  iniciaDescanso, num, resumo, porSemana, DIA, renomear,
+  iniciaDescanso, num, resumo, porSemana, inicioSemana, DIA, renomear,
 } from './logic.js';
 
 const S = (kg, reps, tipo = 'normal', feita = true) => ({ kg, reps, tipo, feita });
@@ -181,6 +181,11 @@ assert.equal(renomear('Meu exercício'), 'Meu exercício');
   assert.equal(tempoCardio(f), 60);
   assert.equal(finalizar({ inicio: 50, exercicios: [], cardio: [encerrarCardio({ tipo: 'Bicicleta', inicio: 20 }, 40)] }, 90).inicio, 20);
   assert.equal(tempoCardio({ exercicios: [] }), 0);
+  // relatório semanal: soma cardio de treinos e avulso em minutos; semana vira na segunda
+  const MIN = 60000, seg = +new Date(2026, 11, 21, 8), dom = +new Date(2026, 11, 20, 22);
+  const c = (ini, min, exercicios = []) => ({ inicio: ini, fim: ini + min * MIN, exercicios, cardio: [encerrarCardio({ tipo: 'Esteira', inicio: ini }, ini + min * MIN)] });
+  const sem = porSemana([c(dom, 40), c(seg, 30.6), c(seg + 2 * DIA, 90.6, [{ nome: 'X', series: [] }])]);
+  assert.deepEqual(sem.map(s => [s.data, s.cardio, s.treinos]), [[inicioSemana(dom), 40, 0], [inicioSemana(seg), 121, 1]]);
 }
 
 // dieta: metas (contas conferidas à mão, ver dieta.js) e diário

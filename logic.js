@@ -247,14 +247,22 @@ export function divisaoMuscular(treino, info) {
     .sort((a, b) => b.series - a.series);
 }
 
+// Um item por semana com registro. treinos = só os com musculação; duracao (ms) inclui o cardio; cardio em minutos completos.
 export function porSemana(treinos) {
   const m = new Map();
   for (const t of treinos) {
-    const k = inicioSemana(t.inicio), r = resumo(t), a = m.get(k) || { data: k, volume: 0, reps: 0, series: 0 };
-    m.set(k, { data: k, volume: a.volume + r.volume, reps: a.reps + r.reps, series: a.series + r.series });
+    const k = inicioSemana(t.inicio), r = resumo(t), a = m.get(k) || semanaVazia(k);
+    m.set(k, {
+      data: k, volume: a.volume + r.volume, reps: a.reps + r.reps, series: a.series + r.series,
+      treinos: a.treinos + (t.exercicios.length ? 1 : 0), duracao: a.duracao + r.duracao, cardio: a.cardio + tempoCardio(t),
+    });
   }
-  return [...m.values()].sort((a, b) => a.data - b.data);
+  return [...m.values()].sort((a, b) => a.data - b.data).map(s => ({ ...s, cardio: Math.floor(s.cardio / 60000) }));
 }
+export const semanaVazia = data => ({ data, volume: 0, reps: 0, series: 0, treinos: 0, duracao: 0, cardio: 0 });
+
+// OMS 2020, adultos: mínimo por semana de atividade aeróbica moderada ou intensa (PMC7719906).
+export const CARDIO_MIN = { moderado: 150, intenso: 75 };
 
 export function exerciciosFeitos(treinos) {
   return [...new Set(treinos.flatMap(t => t.exercicios.map(e => e.nome)))].sort((a, b) => a.localeCompare(b, 'pt-BR'));

@@ -20,6 +20,7 @@ GDT é um diário de treinos para iPhone: rotinas, séries, carga, repetições,
 - Timer de descanso, cronômetro e recordes pessoais com aviso na hora
 - Resumo do treino com evolução, comparação semanal e grupos musculares
 - Histórico dos últimos 6 meses, cardio (esteira, corrida na rua, bicicleta) e gráficos de progresso por exercício
+- Relatório por semana, com minutos de cardio comparados ao mínimo recomendado pela OMS
 - Dieta: metas de calorias e macros (TMB), diário por refeição e banco de alimentos brasileiros (tabela TACO/UNICAMP e USDA)
 - Banco de exercícios em português, com cadastro de exercícios próprios
 - Funciona offline

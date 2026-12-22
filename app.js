@@ -3,6 +3,7 @@ import {
   atualizarRecordes, recordesDaSerie, textoRecorde, resumo, seriesAnteriores, iniciaDescanso, evolucao,
   evolucaoSemanal, divisaoMuscular, porSemana, exerciciosFeitos, recentes, historicoExercicio, finalizar, num, fmt,
   recordesDoHistorico, norm, DIA, RETENCAO_DIAS, TIPOS_CARDIO, encerrarCardio, tempoCardio,
+  inicioSemana, semanaVazia, CARDIO_MIN,
 } from './logic.js';
 import { ALIMENTOS } from './alimentos.js';
 import {
@@ -230,6 +231,27 @@ function recordesHtml(r) {
       <tbody>${porKg.map(([k, n]) => `<tr><td>${fmt(k)}</td><td>${+n}</td></tr>`).join('')}</tbody></table>` : ''}`;
 }
 
+// Cardio da semana contra o mínimo da OMS. O app não mede intensidade: a barra usa o mínimo do moderado e o texto avisa o do intenso.
+function cardioSemana(min) {
+  const { moderado, intenso } = CARDIO_MIN, falta = moderado - min;
+  const texto = falta <= 0 ? 'Você bateu o mínimo recomendado da semana.'
+    : `Faltam ${falta} min para o mínimo.${min >= intenso ? ` Se o ritmo foi intenso, o mínimo de ${intenso} min já foi batido.` : ''}`;
+  return `<div class="cardio-semana"><p><b>${fmt(min)} min</b> de cardio <span class="fraco">/ mínimo ${moderado} min</span></p>
+    <div class="trilho"><i style="width:${Math.min(100, min / moderado * 100)}%"></i></div><p class="pequeno">${texto}</p></div>`;
+}
+const NOTA_OMS = 'Recomendação da OMS para adultos, por semana: 150 a 300 min de cardio moderado (dá para conversar) ou 75 a 150 min de intenso (só dá para falar poucas palavras), ou uma mistura dos dois. Mais musculação em 2 ou mais dias.';
+const semanaDe = ini => porSemana(estado.treinos).find(s => s.data === ini) || semanaVazia(ini);
+function relatorioSemana(ini) {
+  const s = semanaDe(ini), hoje = inicioSemana(Date.now());
+  const nome = ini === hoje ? 'Esta semana' : ini === inicioSemana(hoje - 1) ? 'Semana passada' : 'Semana';
+  return `<h2 class="secao">Relatório da semana</h2>
+    <div class="dia-nav"><button class="icone" data-acao="semana" data-d="-1" aria-label="Semana anterior"${ini <= Date.now() - RETENCAO_DIAS * DIA ? ' disabled' : ''}>${I.voltar}</button>
+      <span class="semana-nome"><b>${nome}</b><small class="fraco">${dataCurta(ini)} a ${dataCurta(ini + 6.5 * DIA)}</small></span>
+      <button class="icone" data-acao="semana" data-d="1" aria-label="Próxima semana"${ini >= hoje ? ' disabled' : ''}>${I.avancar}</button></div>
+    <div class="stats">${statsHtml([['Treinos', s.treinos], ['Tempo total', duracao(s.duracao)], ['Séries', s.series], ['Volume', kg(s.volume)]])}</div>
+    ${cardioSemana(s.cardio)}<p class="fraco pequeno">${NOTA_OMS}</p>`;
+}
+
 // --- Dieta ---
 const achaAlimento = nome => estado.dieta.alimentos.find(a => a.nome === nome) || ALIMENTOS.find(a => a.nome === nome);
 const nomeDia = k => { const h = chaveDia(Date.now()); return k === h ? 'Hoje' : k === somaDia(h, -1) ? 'Ontem' : data(msDia(k)); };
@@ -422,6 +444,7 @@ const telas = {
         <tr><td>Esta semana</td><td>${semana.atual.series} série${semana.atual.series === 1 ? "" : "s"}</td><td>${kg(semana.atual.volume)}</td></tr>
         <tr><td>Semana passada</td><td>${semana.passada.series} série${semana.passada.series === 1 ? "" : "s"}</td><td>${kg(semana.passada.volume)}</td></tr>
       </tbody></table>
+      ${cardioSemana(semanaDe(inicioSemana(Date.now())).cardio)}
       <h2>Grupos musculares</h2>${barras(divisaoMuscular(t, info))}
       <button class="primario" data-acao="aba" data-t="inicio">Concluir</button>`;
   },
@@ -534,7 +557,9 @@ const telas = {
       : '<button class="secundario" data-acao="permitir">Ativar notificações de recordes</button>';
     return `
       <header class="topo-grande"><h1>Progresso</h1></header>
+      ${relatorioSemana(tela.ini ?? inicioSemana(Date.now()))}
       ${notif}
+      <h2>Cardio por semana (min)</h2>${grafico(sem, 'cardio')}
       <h2>Volume por semana (kg)</h2>${grafico(sem, 'volume')}
       <h2>Repetições por semana</h2>${grafico(sem, 'reps')}
       <h2>Duração dos treinos (min)</h2>${grafico(ts.map(t => ({ data: t.inicio, min: Math.round((t.fim - t.inicio) / 60000) })), 'min')}
@@ -788,6 +813,10 @@ const acoes = {
   },
 
   dia(b) { dia = somaDia(dia, +b.dataset.d); render(); },
+  semana(b) { // +8 dias cai na terça seguinte: volta para a segunda mesmo com horário de verão
+    const ini = tela.ini ?? inicioSemana(Date.now());
+    tela.ini = inicioSemana(+b.dataset.d < 0 ? ini - 1 : ini + 8 * DIA); render();
+  },
   metas() {
     const d = estado.dieta;
     perfilEd = { sexo: 'M', idade: '', peso: '', altura: '', gordura: '', atividade: 'moderado', objetivo: 'manter', modo: 'g', ...d.perfil, metas: { ...d.metas } };
@@ -936,7 +965,7 @@ app.addEventListener('input', e => { if (e.target.tagName !== 'SELECT') campo(e)
 
 app.addEventListener('change', async e => {
   if (e.target.tagName === 'SELECT') campo(e);
-  if (e.target.id === 'ex-progresso') return ir('progresso', { ex: e.target.value });
+  if (e.target.id === 'ex-progresso') return ir('progresso', { ex: e.target.value, ini: tela.ini });
   if (e.target.id !== 'arquivo' || !e.target.files[0]) return;
   try {
     const dados = JSON.parse(await e.target.files[0].text());

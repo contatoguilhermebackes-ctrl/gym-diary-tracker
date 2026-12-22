@@ -1,5 +1,5 @@
 // Responde do cache (funciona offline na academia) e atualiza o cache em segundo plano.
-const CACHE = 'treino-v13';
+const CACHE = 'treino-v14';
 const ARQUIVOS = ['./', 'index.html', 'app.js', 'logic.js', 'exercicios.js', 'dieta.js', 'alimentos.js', 'manifest.webmanifest', 'gdt-180.png', 'gdt-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS.map(u => new Request(u, { cache: 'reload' }))))));
