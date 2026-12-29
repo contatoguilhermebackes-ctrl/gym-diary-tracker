@@ -277,7 +277,7 @@ export function porSemana(treinos) {
 export const semanaVazia = data => ({ data, volume: 0, reps: 0, series: 0, treinos: 0, duracao: 0, cardio: 0 });
 
 // OMS 2020, adultos: mínimo por semana de atividade aeróbica moderada ou intensa (PMC7719906).
-export const CARDIO_MIN = { moderado: 150, intenso: 75 };
+export const CARDIO_MIN = 150;
 
 export function exerciciosFeitos(treinos) {
   return [...new Set(treinos.flatMap(t => t.exercicios.map(e => e.nome)))].sort((a, b) => a.localeCompare(b, 'pt-BR'));

@@ -267,6 +267,14 @@
   .semana-nome { text-align: center; } .semana-nome small { display: block; font-size: 13px; }
   .cardio-semana { padding: 14px 16px; margin: 12px 0; background: var(--card); border: 1px solid var(--linha); border-radius: 22px; }
   .cardio-semana p { margin: 0 0 8px; } .cardio-semana p:last-child { margin: 8px 0 0; } .cardio-semana b { font-size: 22px; font-weight: 800; }
+  .corpo-musculos { display: block; width: 100%; max-width: 380px; margin: 8px auto 4px; }
+  .pele { fill: #1b1e27; } .musculo { fill: #343946; } .treinado { fill: #ff2d3d; }
+  .grupos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grupos section { padding: 12px 14px; background: var(--card); border: 1px solid var(--linha); border-radius: 22px; } .grupos h2 { margin: 0 0 6px; }
+  .grupos p { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 15px; } .grupos b { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .grupos i { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(rgba(255, 45, 61, var(--c)), rgba(255, 45, 61, var(--c))), #343946; }
+  .recolher { margin-top: 20px; } .recolher .i:last-child { margin-left: auto; background: none; color: var(--fraco); transition: transform .2s; }
+  .recolher[aria-expanded=true] .i:last-child { transform: rotate(180deg); }
   /* Dieta */
   .dia-nav { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 6px; } .dia-nav b { font-size: 17px; }
   .kcal { position: relative; width: 190px; height: 190px; margin: 4px auto 0; }

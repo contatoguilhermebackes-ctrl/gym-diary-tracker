@@ -152,6 +152,14 @@ assert.equal(porSemana([w(segPassada, 3), w(dom, 2), w(qua, 6)]).length, 2);
 const agora = 200 * DIA;
 assert.deepEqual(podar([{ inicio: 5 * DIA, fim: 5 * DIA }, { inicio: 50 * DIA, fim: 50 * DIA }], agora).map(x => x.inicio), [50 * DIA]);
 
+// boneco: todo músculo da lista tem desenho e existe no banco
+{
+  const { FRENTE, COSTAS, GRUPOS } = await import('./corpo.js'), { MUSCULOS } = await import('./exercicios.js');
+  const lista = GRUPOS.flatMap(([, ms]) => ms.map(([, m]) => m)), desenho = [...new Set([...Object.keys(FRENTE), ...Object.keys(COSTAS)])];
+  assert.deepEqual([...lista].sort(), [...desenho].sort());
+  assert.ok(lista.every(m => MUSCULOS.includes(m)));
+}
+
 // divisão muscular: principal 1, secundário 0,5; aquecimento fora
 const info = nome => ({ Supino: { musculo: 'Peito', secundarios: ['Tríceps', 'Ombros'] }, Rosca: { musculo: 'Bíceps', secundarios: [] } })[nome];
 const dm = divisaoMuscular({ exercicios: [
