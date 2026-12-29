@@ -26,8 +26,9 @@ assert.equal(finalizar({ exercicios: [{ nome: 'X', series: [{ feita: false }] }]
 assert.deepEqual(resumo(f), { volume: 600, series: 1, reps: 10, duracao: 100 });
 
 // numeração por tipo
-assert.deepEqual(rotulos([{ tipo: 'aquecimento' }, { tipo: 'normal' }, { tipo: 'normal' }, { tipo: 'falha' }, { tipo: 'drop' }, { tipo: 'normal' }]),
-  ['W', '1', '2', 'F', 'D', '3']);
+assert.deepEqual(rotulos([{ tipo: 'aquecimento' }, { tipo: 'normal' }, { tipo: 'normal' }, { tipo: 'falha' }, { tipo: 'drop' }, { tipo: 'normal' }, { tipo: 'feeder' }, { tipo: 'rm1' }]),
+  ['W', '1', '2', '0RM', 'D', '3', 'F', '1RM']);
+assert.equal(volume({ exercicios: [{ nome: 'X', series: [S('10', '10', 'feeder'), S('100', '1', 'rm1')] }] }), 200); // só aquecimento fica fora
 
 // migração de dados antigos
 const antigo = {
@@ -107,10 +108,24 @@ assert.deepEqual(recordesDaSerie(base, vivo2, 0, 0), []); // desmarcada
 assert.equal(base.Supino.maxKg, 80); // nada gravado
 assert.equal(atualizarRecordes(base, finalizar(vivo2, 1)).recordes.Supino.maxKg, 85); // só a outra série feita conta
 
+// um recorde por exercício no treino, mesmo batendo tudo, em várias séries ou em dois blocos
+{
+  const t = { exercicios: [{ nome: 'Supino', series: [S('85', '8'), S('90', '6'), S('60', '15')] }, { nome: 'Supino', series: [S('95', '5')] }, { nome: 'Novo', series: [S('10', '5')] }, { nome: 'Novo', series: [S('20', '5')] }] };
+  const { eventos, recordes } = atualizarRecordes(base, t);
+  assert.deepEqual(eventos.map(e => [e.nome, e.tipo, e.valor]), [['Supino', 'maxKg', 95]]);
+  assert.equal(recordes.Supino.repsPorKg[60], 15); // os outros continuam gravados
+  // contagem antiga inflada é corrigida uma vez; a nova não muda mais
+  const h = [{ inicio: 1, fim: 1, nRecordes: 0, exercicios: [{ nome: 'Supino', series: [S('80', '5')] }] }, { inicio: 2, fim: 2, nRecordes: 20, ...t }];
+  const m = migrar({ treinos: h }, 3);
+  assert.deepEqual(m.treinos.map(x => x.nRecordes), [0, 1]);
+  assert.equal(migrar({ ...m, treinos: [m.treinos[1]] }, 3).treinos[0].nRecordes, 1);
+}
+assert.deepEqual(migrar({ rotinas: [{ nome: 'A', dias: [4, 1, 9, 'x'] }, { nome: 'B' }] }, 0).rotinas.map(r => r.dias), [[1, 4], []]);
+
 // peso corporal: recordes de reps
 const bc = recordesDoHistorico([{ exercicios: [{ nome: 'Barra Fixa', series: [S('', '8'), S('', '6')] }] }]);
 const evBc = atualizarRecordes(bc, { exercicios: [{ nome: 'Barra Fixa', series: [S('', '9'), S('', '6')] }] }).eventos.map(e => e.tipo);
-assert.deepEqual(evBc.sort(), ['maxReps', 'repsTreino']);
+assert.deepEqual(evBc, ['maxReps']); // bateu também o total de reps, mas conta um só
 assert.deepEqual(recordesDaSerie(bc, { exercicios: [{ nome: 'Barra Fixa', series: [S('', '10')] }] }, 0, 0).map(e => e.tipo), ['maxReps']);
 
 // evolução por exercício

@@ -94,7 +94,16 @@
              background: var(--card); border: 1px solid var(--linha); border-radius: 999px; transition: border-color .2s, background-color .2s; }
   td input:focus { outline: none; border-color: var(--destaque); background: rgba(91, 124, 255, .1); }
   .serie { min-width: 36px; height: 36px; background: var(--card2); font-weight: 800; }
-  .tipo-aquecimento { color: #f5b942; } .tipo-falha { color: var(--perigo); } .tipo-drop { color: #b38cff; }
+  .tipo-aquecimento { color: #ff9f43; } .tipo-feeder { color: #ffe14d; } .tipo-falha { color: var(--perigo); } .tipo-rm1, .tipo-drop { color: #b38cff; }
+  .serie.tipo-falha, .serie.tipo-rm1 { padding: 0; font-size: 12px; }
+  /* arrastar a série para a direita remove */
+  .ex { position: relative; } .ex.arrastando { overflow: hidden; }
+  .ex tbody td { touch-action: pan-y; -webkit-user-select: none; user-select: none; } .ex tbody input { -webkit-user-select: text; user-select: text; }
+  .opcao b[class^=tipo-] { min-width: 40px; }
+  .arrasta td { transform: translateX(var(--x, 0)); } .arrasta.solta td { transition: transform .2s ease-out; }
+  .fundo-remover { position: absolute; left: 0; display: flex; align-items: center; padding: 0; overflow: hidden; white-space: nowrap; text-indent: 16px;
+                   border-radius: 14px; background: rgba(255, 90, 95, .25); color: var(--perigo); font-weight: 700; pointer-events: none; }
+  .fundo-remover.vai { background: var(--perigo); color: #fff; } .fundo-remover.solta { transition: width .2s ease-out; }
   .ant { background: none; padding: 0; color: var(--fraco); font-size: 14px; white-space: nowrap; border-radius: 8px; }
   tr.feita td { background: rgba(47, 210, 122, .14); }
   tr.feita input { border-color: transparent; background: transparent; }
@@ -250,6 +259,8 @@
   .mini-anel .i { width: 18px; height: 18px; }
   #cardio.fixo .veu, #cardio.fixo .folha, #cardio.fixo .relogio-cardio, #cardio.fixo .marcas, #cardio.fixo .relogio-txt b, #cardio.fixo .cardio-mini { animation: none; }
   .tornar { margin: 12px 0 4px; }
+  h2.secao small { font-size: 14px; font-weight: 500; }
+  .segmentos.dias { gap: 5px; } .segmentos.dias button { flex: 1; min-width: 0; height: 44px; padding: 0; font-size: 14px; }
   .nome-treino { display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 8px 4px; background: none; }
   .nome-treino span { overflow: hidden; text-overflow: ellipsis; } .nome-treino .i { width: 15px; height: 15px; color: var(--fraco); }
   /* Relatório da semana */

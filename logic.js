@@ -9,14 +9,14 @@ export const RETENCAO_DIAS = 183; // ~6 meses
 export const num = v => +String(v ?? '').replace(',', '.') || 0;
 export const fmt = n => (+n).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
-// Letra da coluna SÉRIE; normal = '' (numerada).
-export const TIPOS = { normal: '', aquecimento: 'W', falha: 'F', drop: 'D' };
+// Símbolo da coluna SÉRIE; normal = '' (sem tipo, numerada). Drop saiu do menu em dez/2026: só para séries antigas.
+export const TIPOS = { normal: '', aquecimento: 'W', feeder: 'F', falha: '0RM', rm1: '1RM', drop: 'D' };
 export const novaSerie = (tipo = 'normal') => ({ kg: '', reps: '', feita: false, tipo });
 // Aquecimento nunca entra em recorde/volume/músculos; série sem reps não conta.
 const conta = s => s.feita && s.tipo !== 'aquecimento' && num(s.reps) > 0;
 export const norm = s => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 
-// Só as normais recebem número: [W, 1, 2, F, D].
+// Só as normais recebem número: [W, F, 1, 2, 0RM].
 export function rotulos(series) {
   let n = 0;
   return series.map(s => TIPOS[s.tipo] || String(++n));
@@ -52,6 +52,7 @@ export function migrar(e, agora) {
   const treino = t => ({ ...t, exercicios: (t.exercicios || []).map(exercicio) });
   const rotinas = (e.rotinas || []).map(r => ({
     ...r,
+    dias: [0, 1, 2, 3, 4, 5, 6].filter(d => r.dias?.includes?.(d)), // dias da semana, como em getDay(): 0 = domingo
     exercicios: (r.exercicios || []).map(x => typeof x.series === 'number'
       ? { ...x, nome: renomear(x.nome), series: Array.from({ length: x.series }, () => ({ kg: '', reps: '', tipo: 'normal' })) }
       : exercicio(x)),
@@ -75,8 +76,16 @@ export function migrar(e, agora) {
   for (const t of [...todos, ...rotinas, ...(atual ? [atual] : [])]) {
     for (const x of t.exercicios) if (!conhecidos.has(x.nome)) { conhecidos.add(x.nome); custom.push(outro(x.nome)); }
   }
+  // Uma vez só: até dez/2026 nRecordes somava vários recordes do mesmo exercício.
+  if (!e.umRecordePorExercicio) {
+    let r = {};
+    for (const t of todos) {
+      const x = atualizarRecordes(r, t);
+      r = x.recordes; t.nRecordes = Math.min(+t.nRecordes || 0, x.eventos.length);
+    }
+  }
   return {
-    ...e, rotinas, custom, atual,
+    ...e, rotinas, custom, atual, umRecordePorExercicio: true,
     treinos: podar(todos, agora),
     recordes: recordes || recordesDoHistorico(todos), // do histórico inteiro, antes de podar
   };
@@ -123,7 +132,8 @@ const CAMPOS_KG = ['maxKg', 'melhor1RM', 'melhorVolumeSerie', 'melhorVolumeTrein
 const CAMPOS_REPS = ['maxReps', 'repsTreino']; // recordes de peso corporal (sem kg)
 const CAMPOS = [...CAMPOS_KG, ...CAMPOS_REPS];
 
-// Eventos de recorde de `m` contra o recorde anterior `a` (sem anterior = primeira vez, não é recorde).
+const PRIORIDADE = ['maxKg', 'melhor1RM', 'maxReps', 'reps', 'melhorVolumeSerie', 'melhorVolumeTreino', 'repsTreino'];
+// Eventos de recorde de `m` contra o recorde anterior `a`, do mais importante ao menos (sem anterior = primeira vez, não é recorde).
 function comparar(nome, a, m) {
   if (!a || !m) return [];
   const campos = m.maxKg || a.maxKg ? CAMPOS_KG : CAMPOS_REPS; // kg vazio num exercício com carga não vira recorde de reps
@@ -131,7 +141,7 @@ function comparar(nome, a, m) {
   for (const [k, n] of Object.entries(m.repsPorKg)) {
     if (+k && a.repsPorKg[k] != null && n > a.repsPorKg[k]) ev.push({ nome, tipo: 'reps', kg: +k, valor: n });
   }
-  return ev;
+  return ev.sort((x, y) => PRIORIDADE.indexOf(x.tipo) - PRIORIDADE.indexOf(y.tipo) || y.kg - x.kg);
 }
 
 function juntar(a, m) {
@@ -142,14 +152,14 @@ function juntar(a, m) {
   return r;
 }
 
-// Não altera `recordes`; devolve os novos recordes e os eventos batidos.
+// Não altera `recordes`; devolve os novos recordes e no máximo um evento por exercício (o mais importante).
 export function atualizarRecordes(recordes, treino) {
   const novo = { ...recordes }, eventos = [];
-  for (const ex of treino.exercicios) {
-    const m = marcas(ex);
+  for (const nome of new Set(treino.exercicios.map(e => e.nome))) { // o mesmo exercício em dois blocos conta junto
+    const m = marcas({ series: treino.exercicios.filter(e => e.nome === nome).flatMap(e => e.series) });
     if (!m) continue;
-    eventos.push(...comparar(ex.nome, novo[ex.nome], m));
-    novo[ex.nome] = juntar(novo[ex.nome], m);
+    eventos.push(...comparar(nome, novo[nome], m).slice(0, 1));
+    novo[nome] = juntar(novo[nome], m);
   }
   return { recordes: novo, eventos };
 }
@@ -165,7 +175,7 @@ export function recordesDaSerie(recordes, treino, ei, si) {
   sem.exercicios[ei].series[si].feita = false;
   const base = atualizarRecordes(recordes, sem).recordes;
   return comparar(ex.nome, base[ex.nome], marcas({ series: [s] }))
-    .filter(e => ['maxKg', 'reps', 'maxReps'].includes(e.tipo));
+    .filter(e => ['maxKg', 'reps', 'maxReps'].includes(e.tipo)).slice(0, 1);
 }
 
 export function textoRecorde(e) {

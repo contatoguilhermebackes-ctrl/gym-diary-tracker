@@ -1,5 +1,5 @@
 import {
-  EXERCICIOS, MUSCULOS, EQUIPAMENTOS, novaSerie, rotulos, infoExercicio, migrar, podar, treinoDaRotina, exerciciosDoTreino, marcas,
+  EXERCICIOS, MUSCULOS, EQUIPAMENTOS, TIPOS, novaSerie, rotulos, infoExercicio, migrar, podar, treinoDaRotina, exerciciosDoTreino, marcas,
   atualizarRecordes, recordesDaSerie, textoRecorde, resumo, seriesAnteriores, iniciaDescanso, evolucao,
   evolucaoSemanal, divisaoMuscular, porSemana, exerciciosFeitos, recentes, historicoExercicio, finalizar, num, fmt,
   recordesDoHistorico, norm, DIA, RETENCAO_DIAS, TIPOS_CARDIO, encerrarCardio, tempoCardio,
@@ -327,20 +327,32 @@ const atualizaMacros = (pular) => {
 };
 const campoNum = (attr, k, rot, un, v) => `<label class="rotulo">${rot}<span class="com-un"><input class="campo" inputmode="decimal" ${attr}="${k}" value="${esc(v)}" autocomplete="off"><small>${un}</small></span></label>`;
 
-const telas = {
-  inicio() {
-    const a = estado.atual;
-    const cards = estado.rotinas.map((r, i) => `
+const DIAS = [[1, 'Seg'], [2, 'Ter'], [3, 'Qua'], [4, 'Qui'], [5, 'Sex'], [6, 'Sáb'], [0, 'Dom']];
+const diasHtml = r => r.dias?.length ? `<small class="destaque">${DIAS.filter(([d]) => r.dias.includes(d)).map(([, n]) => n).join(' · ')}</small>` : '';
+const cartaoRotina = (r, i) => `
       <div class="card rotina" style="--i:${i}">
-        <button class="corpo" data-acao="ver" data-i="${i}"><b>${esc(r.nome)}</b>
+        <button class="corpo" data-acao="ver" data-i="${i}"><b>${esc(r.nome)}</b>${diasHtml(r)}
           <span>${r.exercicios.map(e => esc(e.nome)).join(', ')}</span></button>
         <button class="mais" data-acao="menu-rotina" data-i="${i}" aria-label="Opções da rotina">${I.mais}</button>
         <button class="primario" data-acao="usar-rotina" data-i="${i}">Começar rotina</button>
-      </div>`).join('');
+      </div>`;
+// Só aparece depois que alguma rotina tem dia marcado.
+function rotinaDeHoje() {
+  if (!estado.rotinas.some(r => r.dias?.length)) return '';
+  const agora = new Date(), hoje = estado.rotinas.map((r, i) => r.dias?.includes(agora.getDay()) ? cartaoRotina(r, i) : '').join('');
+  return `<h2 class="secao">Rotina de hoje <small class="fraco">${agora.toLocaleDateString('pt-BR', { weekday: 'long' })}</small></h2>
+    ${hoje || '<p class="vazio">Nenhuma rotina marcada para hoje.</p>'}`;
+}
+
+const telas = {
+  inicio() {
+    const a = estado.atual;
+    const cards = estado.rotinas.map(cartaoRotina).join('');
     return `
       <header class="topo-grande"><div class="marca"><span class="logo">${I.halter}</span>GDT<small>Gym Diary Tracker</small></div><h1>Treino</h1></header>
       ${a ? `<button class="andamento" data-acao="continuar"><span>Treino em andamento · <b id="cronometro">${tempo(Date.now() - a.inicio)}</b></span>
         <span class="destaque">Retomar ›</span></button>` : ''}
+      ${rotinaDeHoje()}
       <button class="bloco" data-acao="iniciar">${I.somar} Iniciar treino vazio</button>
       <button class="bloco" data-acao="cardio">${I.cardio} ${estado.cardio ? 'Cardio em andamento' : 'Iniciar cardio'}</button>
       <h2 class="secao">Rotinas</h2>
@@ -375,6 +387,9 @@ const telas = {
       <header><button class="link destaque" data-acao="cancelar-rotina">Cancelar</button><h1>${r.i == null ? 'Criar rotina' : 'Editar rotina'}</h1>
         <button class="pill" id="salvar-rotina" data-acao="salvar-rotina"${rotinaValida() ? '' : ' disabled'}>Salvar</button></header>
       <input id="nome-rotina" class="titulo-campo" placeholder="Título da rotina" value="${esc(r.nome)}" autocomplete="off">
+      <h2>Dias da semana</h2>
+      <div class="segmentos dias">${DIAS.map(([d, n]) => { const on = !!r.dias?.includes(d);
+        return `<button class="${on ? 'ativo' : ''}" data-acao="dia-rotina" data-d="${d}" aria-pressed="${on}">${n}</button>`; }).join('')}</div>
       ${r.exercicios.map((ex, ei) => blocoEx(ex, ei, false)).join('')
         || `<div class="vazio-grande">${I.halter}<p>Comece adicionando um exercício à sua rotina.</p></div>`}
       <button class="primario" data-acao="escolher">+ Adicionar exercício</button>
@@ -671,8 +686,9 @@ const acoes = {
   'menu-serie'(b, ei, si) {
     const d = `data-ei="${ei}" data-si="${si}"`;
     folha(`<p class="folha-titulo">Tipo da série</p>
-      ${[['aquecimento', 'W', 'Aquecimento'], ['normal', '1', 'Normal'], ['falha', 'F', 'Falha'], ['drop', 'D', 'Drop set']].map(([t, l, txt]) =>
-        opcao(`<b class="tipo-${t}">${l}</b> ${txt}`, 'tipo', `${d} data-tipo="${t}"`)).join('')}
+      ${[['aquecimento', 'Aquecimento'], ['feeder', 'Feeder'], ['falha', 'Falha (0RM)'], ['rm1', '1RM']].map(([t, txt]) =>
+        opcao(`<b class="tipo-${t}">${TIPOS[t]}</b> ${txt}`, 'tipo', `${d} data-tipo="${t}"`)).join('')}
+      ${alvo().exercicios[ei].series[si].tipo === 'normal' ? '' : opcao('Tirar o tipo (volta ao número)', 'tipo', `${d} data-tipo="normal"`)}
       ${opcao('Remover série', 'apagar-serie', d, 'perigo')}${opcao('Cancelar', 'fechar')}`);
   },
   tipo(b, ei, si) { alvo().exercicios[ei].series[si].tipo = b.dataset.tipo; salvar(); render(); },
@@ -730,7 +746,8 @@ const acoes = {
       const p = seriesAnteriores(estado.treinos, ex.nome, a.rotina)[si];
       if (p) { s.kg ||= p.kg; s.reps ||= p.reps; } // vazio = repete o anterior
       if (iniciaDescanso(ex.series, si)) iniciarDescanso(ex.descanso || estado.descanso);
-      for (const e of recordesDaSerie(estado.recordes, a, ei, si)) notificar(`🏆 ${textoRecorde(e)}`);
+      const [rec] = recordesDaSerie(estado.recordes, a, ei, si);
+      if (rec && !a.avisados?.includes(ex.nome)) { (a.avisados ||= []).push(ex.nome); notificar(`🏆 ${textoRecorde(rec)}`); } // um aviso por exercício no treino
     }
     salvar(); render();
     if (s.feita) app.querySelector(`.check[data-ei="${ei}"][data-si="${si}"]`)?.classList.add('pop');
@@ -789,7 +806,7 @@ const acoes = {
     if (!f) return alert('Marque pelo menos uma série como feita (ou faça um cardio) para concluir. Para sair sem salvar, use "Descartar treino".');
     if (!confirm(`Concluir o treino? Séries não marcadas serão descartadas.${c ? ' O cardio em andamento será encerrado.' : ''}`)) return;
     estado.cardio = null; cardioAberto = false; desenharCardio();
-    delete f.descansoFim;
+    delete f.descansoFim; delete f.avisados;
     const anteriores = estado.treinos, { recordes, eventos } = atualizarRecordes(estado.recordes, f); // recordes só valem ao concluir
     f.nRecordes = eventos.length;
     const ant = f.rotina ? anteriores.findLast(t => t.rotina === f.rotina) : null;
@@ -910,11 +927,15 @@ const acoes = {
     salvar(); render();
   },
 
+  'dia-rotina'(b) {
+    const d = +b.dataset.d, ds = rascunho.dias || [];
+    rascunho.dias = ds.includes(d) ? ds.filter(x => x !== d) : [...ds, d].sort(); render();
+  },
   'nova-rotina'() { abrirEditor({ i: null, nome: '', exercicios: [] }); },
   'editar-rotina'(b) { abrirEditor({ i: +b.dataset.i, ...structuredClone(estado.rotinas[b.dataset.i]) }); },
   'duplicar-rotina'(b) {
     const i = +b.dataset.i, r = structuredClone(estado.rotinas[i]);
-    r.nome += ' (cópia)'; estado.rotinas.splice(i + 1, 0, r); salvar(); ir('inicio');
+    r.nome += ' (cópia)'; r.dias = []; estado.rotinas.splice(i + 1, 0, r); salvar(); ir('inicio');
   },
   'apagar-rotina'(b) {
     const i = b.dataset.i != null ? +b.dataset.i : rascunho.i;
@@ -955,6 +976,49 @@ function clique(e) {
   acoes[b.dataset.acao]?.(b, +b.dataset.ei, +b.dataset.si);
 }
 app.addEventListener('click', clique);
+
+// Arrastar uma série para a direita remove (passou de 40% da largura). Rolar a tela continua: td tem touch-action pan-y.
+let arrasto = null, arrastou = false;
+app.addEventListener('pointerdown', e => {
+  const tr = !arrasto?.fundo && e.button === 0 && e.target.closest('.ex table:not(.simples) tbody tr');
+  if (tr) arrasto = { tr, id: e.pointerId, x: e.clientX, y: e.clientY };
+});
+app.addEventListener('pointermove', e => {
+  const a = arrasto;
+  if (!a || e.pointerId !== a.id) return;
+  const dx = e.clientX - a.x, dy = Math.abs(e.clientY - a.y);
+  if (!a.fundo) {
+    if (dy > 10 || dx < -10) { arrasto = null; return; }
+    if (dx < 12) return;
+    const { tr } = a, ex = tr.closest('.ex'), r = tr.getBoundingClientRect(), s = ex.getBoundingClientRect();
+    a.fundo = Object.assign(document.createElement('div'), { className: 'fundo-remover', textContent: 'Remover' });
+    a.fundo.style.cssText = `top:${r.top - s.top}px;height:${r.height}px`;
+    ex.append(a.fundo); ex.classList.add('arrastando'); tr.classList.add('arrasta'); tr.setPointerCapture(e.pointerId);
+    arrastou = true; document.activeElement?.blur();
+  }
+  a.dx = Math.max(0, dx);
+  a.tr.style.setProperty('--x', `${a.dx}px`); a.fundo.style.width = `${a.dx}px`;
+  a.fundo.classList.toggle('vai', a.dx > a.tr.offsetWidth * .4);
+});
+function soltar(e) {
+  const a = arrasto;
+  if (!a || e.pointerId !== a.id) return;
+  arrasto = null;
+  if (!a.fundo) return;
+  setTimeout(() => { arrastou = false; }, 100);
+  const { tr, fundo } = a, ex = tr.closest('.ex'), { ei, si } = tr.querySelector('.serie').dataset;
+  const remove = e.type === 'pointerup' && fundo.classList.contains('vai'), x = `${remove ? tr.offsetWidth : 0}px`;
+  tr.classList.add('solta'); fundo.classList.add('solta'); tr.style.setProperty('--x', x); fundo.style.width = x;
+  setTimeout(() => {
+    if (!tr.isConnected) return; // a tela mudou no meio: os índices podem não valer mais
+    if (remove) return acoes['apagar-serie'](null, +ei, +si);
+    fundo.remove(); tr.classList.remove('arrasta', 'solta'); ex.classList.remove('arrastando');
+  }, 200);
+}
+app.addEventListener('dragstart', e => { if (e.target.closest?.('.ex')) e.preventDefault(); }); // sem isto o navegador arrasta o texto selecionado para dentro dos campos
+addEventListener('pointerup', soltar);
+addEventListener('pointercancel', soltar);
+app.addEventListener('click', e => { if (arrastou) { e.stopPropagation(); e.preventDefault(); } }, true); // soltar em cima de um botão não é toque
 cardioEl.addEventListener('click', clique);
 
 // Recalcula as metas sugeridas quando muda o perfil (sobrescreve o que foi ajustado à mão).
@@ -1032,9 +1096,9 @@ desenharCardio(true);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   desenharCardio(true);
-  // App fica vivo em segundo plano: se virou o dia, a Dieta que estava em "Hoje" passa para o dia novo.
+  // App fica vivo em segundo plano: se virou o dia, a Dieta que estava em "Hoje" e a rotina de hoje passam para o dia novo.
   const h = chaveDia(Date.now());
-  if (h !== hojeVisto) { if (dia === hojeVisto) dia = h; hojeVisto = h; if (tela.nome === 'dieta') render(); }
+  if (h !== hojeVisto) { if (dia === hojeVisto) dia = h; hojeVisto = h; if (tela.nome === 'dieta' || tela.nome === 'inicio') render(); }
 });
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
