@@ -1,5 +1,5 @@
 import {
-  EXERCICIOS, MUSCULOS, EQUIPAMENTOS, novaSerie, rotulos, infoExercicio, migrar, podar, treinoDaRotina,
+  EXERCICIOS, MUSCULOS, EQUIPAMENTOS, novaSerie, rotulos, infoExercicio, migrar, podar, treinoDaRotina, exerciciosDoTreino, marcas,
   atualizarRecordes, recordesDaSerie, textoRecorde, resumo, seriesAnteriores, iniciaDescanso, evolucao,
   evolucaoSemanal, divisaoMuscular, porSemana, exerciciosFeitos, recentes, historicoExercicio, finalizar, num, fmt,
   recordesDoHistorico, norm, DIA, RETENCAO_DIAS, TIPOS_CARDIO, encerrarCardio, tempoCardio,
@@ -70,6 +70,7 @@ const I = {
   voltar: svg('<path d="M15 5l-7 7 7 7"/>'),
   baixo: svg('<path d="M6 9l6 6 6-6"/>'),
   maca: svg('<path d="M12 8c-2-2-7-1.5-7 4 0 4 3 9 5 9 1 0 1.3-.6 2-.6s1 .6 2 .6c2 0 5-5 5-9 0-5.5-5-6-7-4zM12 8c0-2 1-4 3-5"/>'),
+  lapis: svg('<path d="M4 20l1-4L16.5 4.5l3 3L8 19z"/>'),
   avancar: svg('<path d="M9 5l7 7-7 7"/>'),
   estrela: svg('<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/>'),
   alvo: svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8" fill="currentColor"/>'),
@@ -143,6 +144,14 @@ function tabelaSimples(series) {
   </tbody></table>`;
 }
 
+// 1RM estimado do exercício no treino ativo: recorde salvo contra a melhor série marcada hoje.
+function texto1RM(ex) {
+  const antes = estado.recordes[ex.nome]?.melhor1RM || 0, hoje = marcas(ex)?.melhor1RM || 0;
+  if (!antes && !hoje) return '';
+  const extra = !antes || !hoje ? '' : hoje > antes ? ` <span class="sobe">▲ antes ${kg(antes)}</span>` : ` · hoje ${kg(hoje)}`;
+  return `1RM estimado: <b>${kg(Math.max(antes, hoje))}</b>${extra}`;
+}
+
 // Bloco editável: rotina (SÉRIE | KG | REPS) ou treino ativo (+ ANTERIOR e ✓).
 function blocoEx(ex, ei, ativo) {
   const ant = ativo ? seriesAnteriores(estado.treinos, ex.nome, estado.atual.rotina) : [];
@@ -159,6 +168,7 @@ function blocoEx(ex, ei, ativo) {
   }).join('');
   return `<section class="ex">
     ${cabecalhoEx(ex.nome, `<button class="mais" data-acao="menu-ex" data-ei="${ei}" aria-label="Opções do exercício">${I.mais}</button>`)}
+    ${ativo ? `<p class="rm" id="rm-${ei}">${texto1RM(ex)}</p>` : ''}
     <div class="chips">
       <select class="chip" data-ei="${ei}" data-campo-ex="descanso" aria-label="Descanso">${DESCANSOS.map(v =>
         `<option value="${v}"${v === (ex.descanso || 0) ? ' selected' : ''}>Descanso: ${v ? tempo(v * 1000) : 'padrão'}</option>`).join('')}</select>
@@ -399,7 +409,7 @@ const telas = {
     const a = estado.atual, resta = (a.descansoFim || 0) - Date.now();
     return `
       <header><button class="icone" data-acao="minimizar" aria-label="Minimizar treino">${I.baixo}</button>
-        <h1>${esc(a.rotina || 'Treino')}</h1>
+        <h1><button class="nome-treino" data-acao="renomear" aria-label="Trocar o nome"><span>${esc(a.rotina || 'Treino')}</span>${I.lapis}</button></h1>
         <span class="acoes"><button class="icone" data-acao="relogio" aria-label="Timer e cronômetro">${I.relogio}</button>
           <button class="pill" data-acao="concluir">Concluir</button></span></header>
       <div class="stats" id="stats">${statsTreino(a)}</div>
@@ -468,6 +478,7 @@ const telas = {
         <button class="link perigo" data-acao="apagar">Apagar</button></header>
       <h1 class="grande">${esc(titulo(t))}</h1>
       ${statsFinal(t)}
+      ${t.exercicios.length ? `<button class="secundario com-icone tornar" data-acao="tornar-rotina">${I.prancheta} Tornar rotina</button>` : ''}
       ${cardioHtml(t)}
       ${t.exercicios.map(ex => `<section class="ex">${cabecalhoEx(ex.nome)}${ex.nota ? `<p class="fraco">${esc(ex.nota)}</p>` : ''}
         ${tabelaSimples(ex.series)}</section>`).join('')}
@@ -626,6 +637,8 @@ const atualizaFolha = () => { const f = app.querySelector('.folha'); if (f) f.in
 const listar = () => { document.getElementById('lista').innerHTML = listaExercicios(); };
 function fecharPicker(adicionou) { ir(editando); if (adicionou) scrollTo(0, document.body.scrollHeight); }
 function iniciarDescanso(seg) { estado.atual.descansoFim = Date.now() + seg * 1000; destravarAudio(); }
+// O histórico se liga à rotina pelo nome: renomear leva junto os treinos já feitos e o atual.
+function renomearNoHistorico(antigo, novo) { for (const t of [...estado.treinos, estado.atual]) if (t?.rotina === antigo) t.rotina = novo; }
 function abrirEditor(r) { rascunho = r; rascunhoOriginal = JSON.stringify(r); ir('rotina'); }
 
 // Não sobrescreve um treino em andamento sem confirmação.
@@ -867,6 +880,36 @@ const acoes = {
     busca.texto = ''; ir('alimento'); acoes['escolher-alimento']({ dataset: { nome } });
   },
 
+  'tornar-rotina'() {
+    const t = estado.treinos[tela.i];
+    // A rotina de onde o treino saiu vem primeiro.
+    const rs = estado.rotinas.map((r, i) => [r, i]).sort(([a], [b]) => (b.nome === t.rotina) - (a.nome === t.rotina));
+    folha(`<p class="folha-titulo">Tornar rotina</p>${opcao('Salvar como nova rotina', 'rotina-nova')}
+      ${rs.map(([r, i]) => opcao(`Salvar em cima de "${esc(r.nome)}"`, 'rotina-em-cima', `data-i="${i}"`)).join('')}${opcao('Cancelar', 'fechar')}`);
+  },
+  'rotina-nova'() {
+    const t = estado.treinos[tela.i], livre = t.rotina && !estado.rotinas.some(r => norm(r.nome) === norm(t.rotina));
+    abrirEditor({ i: null, nome: livre ? t.rotina : '', exercicios: exerciciosDoTreino(t) });
+  },
+  'rotina-em-cima'(b) {
+    const i = +b.dataset.i, r = estado.rotinas[i];
+    if (!confirm(`Trocar os exercícios e séries da rotina "${r.nome}" pelos deste treino?`)) return;
+    r.exercicios = exerciciosDoTreino(estado.treinos[tela.i]); salvar(); ir('ver', { i });
+  },
+  renomear() {
+    folha(`<p class="folha-titulo">Nome ${estado.rotinas.some(r => r.nome === estado.atual.rotina) ? 'da rotina' : 'do treino'}</p>
+      <input id="nome-treino" class="campo" value="${esc(estado.atual.rotina)}" placeholder="Nome" aria-label="Nome" autocomplete="off">
+      <button class="primario" data-acao="salvar-nome" data-manter>Salvar</button>`);
+    document.getElementById('nome-treino').focus();
+  },
+  'salvar-nome'() {
+    const a = estado.atual, nome = document.getElementById('nome-treino').value.trim(), r = estado.rotinas.find(x => x.nome === a.rotina);
+    if (!nome) return alert('Dê um nome.');
+    if (estado.rotinas.some(x => x !== r && norm(x.nome) === norm(nome))) return alert('Já existe uma rotina com esse nome.');
+    if (r) { renomearNoHistorico(r.nome, nome); r.nome = nome; } else a.rotina = nome; // treino livre: só dá nome a este treino
+    salvar(); render();
+  },
+
   'nova-rotina'() { abrirEditor({ i: null, nome: '', exercicios: [] }); },
   'editar-rotina'(b) { abrirEditor({ i: +b.dataset.i, ...structuredClone(estado.rotinas[b.dataset.i]) }); },
   'duplicar-rotina'(b) {
@@ -889,8 +932,7 @@ const acoes = {
     if (estado.rotinas.some((x, j) => j !== i && norm(x.nome) === norm(r.nome))) return alert('Já existe uma rotina com esse nome.');
     if (i == null) estado.rotinas.push(r);
     else {
-      const antigo = estado.rotinas[i].nome; // renomear mantém o histórico ligado à rotina
-      for (const t of [...estado.treinos, estado.atual]) if (t?.rotina === antigo) t.rotina = r.nome;
+      renomearNoHistorico(estado.rotinas[i].nome, r.nome);
       estado.rotinas[i] = r;
     }
     salvar(); i == null ? ir('inicio') : ir('ver', { i });
@@ -941,7 +983,10 @@ function campo(e) {
   else if (e.target.id === 'busca-alimento') { busca.texto = v; document.getElementById('lista-alimentos').innerHTML = listaAlimentos(); }
   else if (c) {
     alvo().exercicios[ei].series[si][c] = v; salvar();
-    if (tela.nome === 'treino') document.getElementById('stats').innerHTML = statsTreino(estado.atual);
+    if (tela.nome === 'treino') {
+      document.getElementById('stats').innerHTML = statsTreino(estado.atual);
+      document.getElementById(`rm-${ei}`).innerHTML = texto1RM(estado.atual.exercicios[ei]);
+    }
   } else if (campoEx) { alvo().exercicios[ei][campoEx] = campoEx === 'descanso' ? +v : v; salvar(); }
   else if (e.target.id === 'busca') { picker.busca = v; listar(); }
   else if (e.target.id === 'f-eq' || e.target.id === 'f-mu') { picker[e.target.id.slice(2)] = v; listar(); }

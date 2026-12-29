@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   volume, seriesAnteriores, finalizar, encerrarCardio, tempoCardio, treinoDaRotina, exerciciosFeitos, historicoExercicio, rotulos, migrar,
   atualizarRecordes, recordesDaSerie, recordesDoHistorico, evolucaoSemanal, podar, divisaoMuscular, evolucao,
-  iniciaDescanso, num, resumo, porSemana, inicioSemana, DIA, renomear,
+  iniciaDescanso, umRM, num, resumo, porSemana, inicioSemana, exerciciosDoTreino, DIA, renomear,
 } from './logic.js';
 
 const S = (kg, reps, tipo = 'normal', feita = true) => ({ kg, reps, tipo, feita });
@@ -171,6 +171,19 @@ assert.equal(renomear('Meu exercício'), 'Meu exercício');
   const { eventos } = atualizarRecordes(rec, { exercicios: [{ nome: 'Supino', series: [S('', '12')] }] });
   assert.equal(eventos.filter(e => e.tipo === 'maxReps' || e.tipo === 'repsTreino').length, 0);
   assert.equal(resumo({ inicio: 0, fim: 1, exercicios: [{ nome: 'X', series: [S('50', '')] }] }).series, 0);
+}
+
+// 1RM: 7 reps com 80 kg; 1 rep é o próprio peso; recorde antigo inflado é corrigido ao carregar
+assert.equal(umRM(80, 7), 98.7);
+assert.equal(umRM(100, 1), 100);
+assert.equal(migrar({ recordes: { X: { maxKg: 100, repsPorKg: { 100: 1, 80: 7 }, melhor1RM: 103.3 } } }, 0).recordes.X.melhor1RM, 100);
+
+// treino do histórico vira rotina e volta igual ao começar
+{
+  const ex = [{ nome: 'X', descanso: 60, nota: 'n', series: [{ kg: '20', reps: '12', tipo: 'aquecimento', feita: true }, { kg: '80', reps: '8', tipo: 'falha', feita: true }] }];
+  const rot = exerciciosDoTreino({ exercicios: ex });
+  assert.deepEqual(rot, [{ nome: 'X', descanso: 60, nota: 'n', series: [{ kg: '20', reps: '12', tipo: 'aquecimento' }, { kg: '80', reps: '8', tipo: 'falha' }] }]);
+  assert.deepEqual(treinoDaRotina({ nome: 'A', exercicios: rot }, 1).exercicios[0].series.map(s => [s.kg, s.feita]), [['20', false], ['80', false]]);
 }
 
 // cardio: treino só com cardio é salvo; tempo somado

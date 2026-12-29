@@ -64,6 +64,11 @@ export function migrar(e, agora) {
   if (e.recordes) {
     recordes = {};
     for (const [n, r] of Object.entries(e.recordes)) recordes[renomear(n)] = juntar(recordes[renomear(n)], r);
+    // Refaz o 1RM pela melhor marca de cada carga: versões antigas somavam 3% nas séries de 1 rep.
+    for (const [n, r] of Object.entries(recordes)) {
+      const rms = Object.entries(r.repsPorKg || {}).map(([k, reps]) => umRM(+k, reps));
+      if (rms.length) recordes[n] = { ...r, melhor1RM: Math.max(...rms) };
+    }
   }
   // Nomes antigos que não estão no banco viram exercícios próprios (músculo "Outro").
   const conhecidos = new Set([...EXERCICIOS, ...custom].map(x => x.nome));
@@ -88,7 +93,12 @@ export function treinoDaRotina(rotina, agora) {
   };
 }
 
-export const umRM = (kg, reps) => Math.round(kg * (1 + reps / 30) * 10) / 10; // Epley
+// Caminho inverso: exercícios e séries feitas de um treino viram o modelo de uma rotina.
+export const exerciciosDoTreino = t => t.exercicios.map(e => ({
+  nome: e.nome, descanso: e.descanso, nota: e.nota, series: e.series.map(s => ({ kg: s.kg, reps: s.reps, tipo: s.tipo })),
+}));
+
+export const umRM = (kg, reps) => reps === 1 ? kg : Math.round(kg * (1 + reps / 30) * 10) / 10; // Epley; 1 rep já é o próprio 1RM
 
 // Melhores marcas de um exercício num treino (só séries feitas, sem aquecimento); null se nada conta.
 export function marcas(ex) {

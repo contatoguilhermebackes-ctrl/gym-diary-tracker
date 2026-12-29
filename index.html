@@ -80,6 +80,7 @@
   .ex-topo { display: flex; align-items: center; gap: 10px; }
   .ico { width: 42px; height: 42px; border-radius: 50%; background: var(--card2); border: 1px solid var(--linha); display: grid; place-items: center;
          font-size: 13px; font-weight: 800; color: #b9c4ff; flex: none; }
+  .rm { margin: 8px 0 0; font-size: 14px; color: var(--fraco); } .rm:empty { display: none; } .rm b { color: var(--texto); }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 6px; }
   .chip { padding: 8px 14px; font: inherit; font-size: 16px; font-weight: 500; color: var(--texto); background: var(--card2); border: 1px solid var(--linha);
           border-radius: 999px; -webkit-appearance: none; appearance: none; max-width: 100%; }
@@ -248,6 +249,9 @@
   .mini-anel .trilha, .mini-anel .arco-s { stroke-width: 3.5; }
   .mini-anel .i { width: 18px; height: 18px; }
   #cardio.fixo .veu, #cardio.fixo .folha, #cardio.fixo .relogio-cardio, #cardio.fixo .marcas, #cardio.fixo .relogio-txt b, #cardio.fixo .cardio-mini { animation: none; }
+  .tornar { margin: 12px 0 4px; }
+  .nome-treino { display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 8px 4px; background: none; }
+  .nome-treino span { overflow: hidden; text-overflow: ellipsis; } .nome-treino .i { width: 15px; height: 15px; color: var(--fraco); }
   /* Relatório da semana */
   .semana-nome { text-align: center; } .semana-nome small { display: block; font-size: 13px; }
   .cardio-semana { padding: 14px 16px; margin: 12px 0; background: var(--card); border: 1px solid var(--linha); border-radius: 22px; }
