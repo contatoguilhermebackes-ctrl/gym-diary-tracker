@@ -1,7 +1,7 @@
 // node test.js
 import assert from 'node:assert/strict';
 import {
-  volume, seriesAnteriores, finalizar, encerrarCardio, tempoCardio, treinoDaRotina, exerciciosFeitos, historicoExercicio, rotulos, migrar,
+  volume, seriesAnteriores, parearAnteriores, finalizar, encerrarCardio, tempoCardio, treinoDaRotina, exerciciosFeitos, historicoExercicio, rotulos, migrar,
   atualizarRecordes, recordesDaSerie, recordesDoHistorico, evolucaoSemanal, podar, divisaoMuscular, evolucao,
   iniciaDescanso, umRM, num, resumo, porSemana, inicioSemana, exerciciosDoTreino, DIA, renomear,
 } from './logic.js';
@@ -66,9 +66,12 @@ const hist = [
   { rotina: 'A', exercicios: [{ nome: 'Supino', series: [S('70', '8')] }] },
   { rotina: 'B', exercicios: [{ nome: 'Supino', series: [S('80', '5')] }] },
 ];
-assert.equal(seriesAnteriores(hist, 'Supino', 'A')[0].kg, '70');
-assert.equal(seriesAnteriores(hist, 'Supino', 'C')[0].kg, '80');
-assert.equal(seriesAnteriores(hist, 'Supino')[0].kg, '80');
+assert.equal(seriesAnteriores(hist, 'Supino')[0].kg, '80'); // a mais recente, de qualquer rotina
+{ // Upper A com aquecimento, Upper B sem: carga de trabalho não se mistura com a de aquecimento
+  const a = [S('40', '12', 'aquecimento'), S('80', '8'), S('85', '6', 'falha')];
+  assert.deepEqual(parearAnteriores([S('', ''), S('', '', 'feeder'), S('', '')], a).map(s => s?.kg), ['80', '85', undefined]);
+  assert.deepEqual(parearAnteriores([S('', '', 'aquecimento'), S('', '', 'aquecimento'), S('', '')], a).map(s => s?.kg), ['40', undefined, '80']);
+}
 assert.equal(seriesAnteriores(hist, 'Remada').length, 0);
 assert.deepEqual(exerciciosFeitos(hist), ['Supino']);
 

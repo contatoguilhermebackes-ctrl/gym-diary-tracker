@@ -1,6 +1,6 @@
 import {
   EXERCICIOS, MUSCULOS, EQUIPAMENTOS, TIPOS, novaSerie, rotulos, infoExercicio, migrar, podar, treinoDaRotina, exerciciosDoTreino, marcas,
-  atualizarRecordes, recordesDaSerie, textoRecorde, resumo, seriesAnteriores, iniciaDescanso, evolucao,
+  atualizarRecordes, recordesDaSerie, textoRecorde, resumo, exercicioAnterior, seriesAnteriores, parearAnteriores, iniciaDescanso, evolucao,
   evolucaoSemanal, divisaoMuscular, porSemana, exerciciosFeitos, recentes, historicoExercicio, finalizar, num, fmt,
   recordesDoHistorico, norm, DIA, RETENCAO_DIAS, TIPOS_CARDIO, encerrarCardio, tempoCardio,
   inicioSemana, semanaVazia, CARDIO_MIN,
@@ -153,8 +153,14 @@ function texto1RM(ex) {
 }
 
 // Bloco editável: rotina (SÉRIE | KG | REPS) ou treino ativo (+ ANTERIOR e ✓).
+const antes = ex => parearAnteriores(ex.series, seriesAnteriores(estado.treinos, ex.nome));
+// Exercício sem séries definidas: as mesmas da última vez, ou 3 em branco.
+function seriesIniciais(nome) {
+  const ant = seriesAnteriores(estado.treinos, nome);
+  return ant.length ? ant.map(s => novaSerie(s.tipo)) : [novaSerie(), novaSerie(), novaSerie()];
+}
 function blocoEx(ex, ei, ativo) {
-  const ant = ativo ? seriesAnteriores(estado.treinos, ex.nome, estado.atual.rotina) : [];
+  const ant = ativo ? antes(ex) : [];
   const rot = rotulos(ex.series);
   const linhas = ex.series.map((s, si) => {
     const p = ant[si], d = `data-ei="${ei}" data-si="${si}"`;
@@ -364,7 +370,7 @@ const telas = {
 
   ver() {
     const r = estado.rotinas[tela.i], campo = tela.campo || 'volume';
-    const feitos = estado.treinos.filter(t => t.rotina === r.nome), ultimo = feitos.at(-1);
+    const feitos = estado.treinos.filter(t => t.rotina === r.nome);
     const pontos = feitos.map(t => { const x = resumo(t); return { data: t.inicio, volume: x.volume, reps: x.reps, duracao: Math.round(x.duracao / 60000) }; });
     const un = { volume: ' kg', reps: ' reps', duracao: ' min' }[campo], ult = pontos.at(-1);
     return `
@@ -378,7 +384,7 @@ const telas = {
         `<button class="${c === campo ? 'ativo' : ''}" data-acao="grafico-campo" data-c="${c}">${t}</button>`).join('')}</div>
       <div class="titulo-linha"><h2>Exercícios</h2><button class="link destaque" data-acao="editar-rotina" data-i="${tela.i}">Editar rotina</button></div>
       ${r.exercicios.map(ex => `<section class="ex">${cabecalhoEx(ex.nome)}
-        ${tabelaSimples(ultimo?.exercicios.find(e => e.nome === ex.nome)?.series || ex.series)}</section>`).join('')}`;
+        ${tabelaSimples(exercicioAnterior(estado.treinos, ex.nome)?.series || ex.series)}</section>`).join('')}`;
   },
 
   rotina() {
@@ -665,7 +671,11 @@ function comecar(treino) {
 const acoes = {
   aba(b) { ir(b.dataset.t); },
   iniciar() { comecar({ inicio: Date.now(), exercicios: [] }); },
-  'usar-rotina'(b) { comecar(treinoDaRotina(estado.rotinas[b.dataset.i], Date.now())); },
+  'usar-rotina'(b) {
+    const t = treinoDaRotina(estado.rotinas[b.dataset.i], Date.now());
+    for (const ex of t.exercicios) if (!ex.series.length) ex.series = seriesIniciais(ex.nome);
+    comecar(t);
+  },
   continuar() { ir('treino'); },
   minimizar() { ir('inicio'); },
   ver(b) { ir('ver', { i: +b.dataset.i }); },
@@ -722,8 +732,7 @@ const acoes = {
   },
   'add-sel'() {
     for (const nome of picker.sel) {
-      const ant = editando === 'treino' ? seriesAnteriores(estado.treinos, nome, estado.atual.rotina) : [];
-      alvo().exercicios.push({ nome, series: ant.length ? ant.map(s => novaSerie(s.tipo)) : [novaSerie(), novaSerie(), novaSerie()] });
+      alvo().exercicios.push({ nome, series: editando === 'treino' ? seriesIniciais(nome) : [novaSerie(), novaSerie(), novaSerie()] });
     }
     salvar(); fecharPicker(true);
   },
@@ -743,7 +752,7 @@ const acoes = {
     const a = estado.atual, ex = a.exercicios[ei], s = ex.series[si];
     s.feita = !s.feita;
     if (s.feita) {
-      const p = seriesAnteriores(estado.treinos, ex.nome, a.rotina)[si];
+      const p = antes(ex)[si];
       if (p) { s.kg ||= p.kg; s.reps ||= p.reps; } // vazio = repete o anterior
       if (iniciaDescanso(ex.series, si)) iniciarDescanso(ex.descanso || estado.descanso);
       const [rec] = recordesDaSerie(estado.recordes, a, ei, si);
@@ -753,7 +762,7 @@ const acoes = {
     if (s.feita) app.querySelector(`.check[data-ei="${ei}"][data-si="${si}"]`)?.classList.add('pop');
   },
   'copiar-ant'(b, ei, si) {
-    const ex = estado.atual.exercicios[ei], p = seriesAnteriores(estado.treinos, ex.nome, estado.atual.rotina)[si];
+    const ex = estado.atual.exercicios[ei], p = antes(ex)[si];
     Object.assign(ex.series[si], { kg: p.kg, reps: p.reps }); salvar(); render();
   },
   descanso(b) {

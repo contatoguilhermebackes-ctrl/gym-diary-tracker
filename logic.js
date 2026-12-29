@@ -200,19 +200,14 @@ export function resumo(t) {
   };
 }
 
-// Última vez que o exercício foi feito: primeiro dentro da mesma rotina, senão em qualquer treino.
-export function exercicioAnterior(treinos, nome, rotina) {
-  const busca = ok => {
-    for (let i = treinos.length - 1; i >= 0; i--) {
-      const ex = ok(treinos[i]) && treinos[i].exercicios.find(e => e.nome === nome);
-      if (ex) return ex;
-    }
-    return null;
-  };
-  return (rotina && busca(t => t.rotina === rotina)) || busca(() => true);
+// Última vez que o exercício foi feito, em qualquer rotina (Upper A e Upper B dividem o histórico).
+export const exercicioAnterior = (treinos, nome) => treinos.findLast(t => t.exercicios.some(e => e.nome === nome))?.exercicios.find(e => e.nome === nome);
+export const seriesAnteriores = (treinos, nome) => exercicioAnterior(treinos, nome)?.series || [];
+// Coluna ANTERIOR: 1ª série de trabalho com a 1ª de trabalho, aquecimento com aquecimento (as rotinas podem ter aquecimentos diferentes).
+export function parearAnteriores(series, anteriores) {
+  const aq = s => s.tipo === 'aquecimento', n = { true: 0, false: 0 };
+  return series.map(s => anteriores.filter(a => aq(a) === aq(s))[n[aq(s)]++]);
 }
-// Coluna ANTERIOR: mesma posição da série.
-export const seriesAnteriores = (treinos, nome, rotina) => exercicioAnterior(treinos, nome, rotina)?.series || [];
 
 // Descanso automático não começa se a próxima série for drop set.
 export const iniciaDescanso = (series, si) => series[si + 1]?.tipo !== 'drop';
@@ -222,7 +217,7 @@ export function evolucao(anteriores, treino) {
   const melhorou = [], semEvolucao = [];
   const sinal = (n, u) => `${n > 0 ? '+' : '−'}${fmt(Math.abs(n))}${u}`;
   for (const ex of treino.exercicios) {
-    const m = marcas(ex), antes = exercicioAnterior(anteriores, ex.nome, treino.rotina), p = antes && marcas(antes);
+    const m = marcas(ex), antes = exercicioAnterior(anteriores, ex.nome), p = antes && marcas(antes);
     if (!m || !p) continue;
     const dk = m.maxKg - p.maxKg, dv = m.melhorVolumeTreino - p.melhorVolumeTreino, dr = m.repsTreino - p.repsTreino;
     const pesoCorporal = !m.maxKg && !p.maxKg;
