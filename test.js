@@ -160,12 +160,14 @@ assert.deepEqual(podar([{ inicio: 5 * DIA, fim: 5 * DIA }, { inicio: 50 * DIA, f
   assert.ok(lista.every(m => MUSCULOS.includes(m)));
 }
 
-// divisão muscular: principal 1, secundário 0,5; aquecimento fora
+// divisão muscular: principal 1; secundário 0,5 só com residuais; aquecimento fora
 const info = nome => ({ Supino: { musculo: 'Peito', secundarios: ['Tríceps', 'Ombros'] }, Rosca: { musculo: 'Bíceps', secundarios: [] } })[nome];
-const dm = divisaoMuscular({ exercicios: [
+const treinoDm = { exercicios: [
   { nome: 'Supino', series: [S('60', '10'), S('60', '10'), S('20', '10', 'aquecimento')] },
   { nome: 'Rosca', series: [S('10', '10')] },
-] }, info);
+] };
+assert.deepEqual(divisaoMuscular(treinoDm, info), [{ musculo: 'Peito', series: 2, pct: 67 }, { musculo: 'Bíceps', series: 1, pct: 33 }]);
+const dm = divisaoMuscular(treinoDm, info, true);
 assert.deepEqual(dm, [
   { musculo: 'Peito', series: 2, pct: 40 },
   { musculo: 'Tríceps', series: 1, pct: 20 },

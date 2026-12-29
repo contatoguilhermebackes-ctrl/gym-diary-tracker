@@ -248,14 +248,15 @@ export function evolucaoSemanal(treinos, agora) {
 }
 
 // Séries por grupo muscular: principal = 1, cada secundário = 0,5.
-export function divisaoMuscular(treino, info) {
+// residuais: cada série também vale 0,5 para os músculos secundários.
+export function divisaoMuscular(treino, info, residuais = false) {
   const m = {};
   for (const ex of treino.exercicios) {
     const n = ex.series.filter(conta).length;
     if (!n) continue;
     const e = info(ex.nome);
     m[e.musculo] = (m[e.musculo] || 0) + n;
-    for (const s of e.secundarios || []) m[s] = (m[s] || 0) + n / 2;
+    if (residuais) for (const s of e.secundarios || []) m[s] = (m[s] || 0) + n / 2;
   }
   const total = Object.values(m).reduce((a, b) => a + b, 0);
   return Object.entries(m).map(([musculo, series]) => ({ musculo, series, pct: Math.round(series / total * 100) }))

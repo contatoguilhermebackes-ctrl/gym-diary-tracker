@@ -243,15 +243,16 @@ function recordesHtml(r) {
 
 const cardioSemana = min => `<div class="cardio-semana"><p><b>${fmt(min)} min</b> de cardio <span class="fraco">/ mínimo ${CARDIO_MIN} (OMS)</span></p>
     <div class="trilho"><i style="width:${Math.min(100, min / CARDIO_MIN * 100)}%"></i></div></div>`;
-// Séries da semana por músculo (principal 1, secundário 0,5). O vermelho é relativo ao músculo mais treinado da semana.
+// Séries da semana por músculo principal (secundário soma 0,5 só com "Contar séries residuais" ligado). O vermelho é relativo ao músculo mais treinado da semana.
 function musculosSemana(ini) {
   const exercicios = estado.treinos.filter(t => inicioSemana(t.inicio) === ini).flatMap(t => t.exercicios);
-  const n = Object.fromEntries(divisaoMuscular({ exercicios }, info).map(m => [m.musculo, m.series]));
+  const n = Object.fromEntries(divisaoMuscular({ exercicios }, info, estado.residuais).map(m => [m.musculo, m.series]));
   const max = Math.max(...GRUPOS.flatMap(([, ms]) => ms.map(([, m]) => n[m] || 0)));
   const cor = m => n[m] ? .2 + .8 * n[m] / max : 0;
   return `<h2 class="secao">Séries por grupamento</h2>${corpoSvg(cor)}
     <div class="grupos">${GRUPOS.map(([titulo, ms]) => `<section><h2>${titulo}</h2>${ms.filter(([, m, seTreinado]) => n[m] || !seTreinado).map(([rot, m]) =>
-      `<p class="${n[m] ? '' : 'fraco'}"><i style="--c:${cor(m).toFixed(2)}"></i>${rot}<b>${fmt(n[m] || 0)}</b></p>`).join('')}</section>`).join('')}</div>`;
+      `<p class="${n[m] ? '' : 'fraco'}"><i style="--c:${cor(m).toFixed(2)}"></i>${rot}<b>${fmt(n[m] || 0)}</b></p>`).join('')}</section>`).join('')}</div>
+    <button class="bloco" data-acao="residuais" role="switch" aria-checked="${!!estado.residuais}">Contar séries residuais<span class="chave"></span></button>`;
 }
 const semanaDe = ini => porSemana(estado.treinos).find(s => s.data === ini) || semanaVazia(ini);
 function relatorioSemana(ini) {
@@ -474,7 +475,7 @@ const telas = {
         <tr><td>Semana passada</td><td>${semana.passada.series} série${semana.passada.series === 1 ? "" : "s"}</td><td>${kg(semana.passada.volume)}</td></tr>
       </tbody></table>
       ${cardioSemana(semanaDe(inicioSemana(Date.now())).cardio)}
-      <h2>Grupos musculares</h2>${barras(divisaoMuscular(t, info))}
+      <h2>Grupos musculares</h2>${barras(divisaoMuscular(t, info, estado.residuais))}
       <button class="primario" data-acao="aba" data-t="inicio">Concluir</button>`;
   },
 
@@ -508,7 +509,7 @@ const telas = {
       ${cardioHtml(t)}
       ${t.exercicios.map(ex => `<section class="ex">${cabecalhoEx(ex.nome)}${ex.nota ? `<p class="fraco">${esc(ex.nota)}</p>` : ''}
         ${tabelaSimples(ex.series)}</section>`).join('')}
-      <h2>Grupos musculares</h2>${barras(divisaoMuscular(t, info))}`;
+      <h2>Grupos musculares</h2>${barras(divisaoMuscular(t, info, estado.residuais))}`;
   },
 
   dieta() {
@@ -844,6 +845,7 @@ const acoes = {
   },
 
   dia(b) { dia = somaDia(dia, +b.dataset.d); render(); },
+  residuais() { estado.residuais = !estado.residuais; salvar(); render(); },
   graficos() { tela.graficos = !tela.graficos; render(); },
   semana(b) { // +8 dias cai na terça seguinte: volta para a segunda mesmo com horário de verão
     const ini = tela.ini ?? inicioSemana(Date.now());

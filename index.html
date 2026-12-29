@@ -273,7 +273,10 @@
   .grupos section { padding: 12px 14px; background: var(--card); border: 1px solid var(--linha); border-radius: 22px; } .grupos h2 { margin: 0 0 6px; }
   .grupos p { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 15px; } .grupos b { margin-left: auto; font-variant-numeric: tabular-nums; }
   .grupos i { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(rgba(255, 45, 61, var(--c)), rgba(255, 45, 61, var(--c))), #343946; }
-  .recolher { margin-top: 20px; } .recolher .i:last-child { margin-left: auto; background: none; color: var(--fraco); transition: transform .2s; }
+  .chave { position: relative; width: 48px; height: 28px; margin-left: auto; border-radius: 999px; background: #343946; }
+  .chave::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; }
+  [aria-checked=true] .chave { background: var(--ok); } [aria-checked=true] .chave::after { left: 23px; }
+  .grupos + .bloco { margin-top: 14px; } .recolher .i:last-child { margin-left: auto; background: none; color: var(--fraco); transition: transform .2s; }
   .recolher[aria-expanded=true] .i:last-child { transform: rotate(180deg); }
   /* Dieta */
   .dia-nav { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 6px; } .dia-nav b { font-size: 17px; }
