@@ -105,19 +105,12 @@ function destravarAudio() {
   audio.resume();
 }
 
-// Aviso no topo do app + notificação do sistema se permitida (Notification não existe no Safari fora da Tela de Início).
+// Aviso só dentro do app; sem notificação do sistema (pedido do usuário).
 function notificar(texto) {
   const el = Object.assign(document.createElement('div'), { className: 'aviso', textContent: texto });
   el.setAttribute('role', 'status');
   document.getElementById('avisos').append(el);
   setTimeout(() => el.remove(), 4000);
-  if (window.Notification?.permission === 'granted') {
-    navigator.serviceWorker?.ready.then(r => r.showNotification('GDT', { body: texto, icon: 'gdt-180.png' })).catch(() => {});
-  }
-}
-function pedirPermissao() { // só a partir de um toque
-  try { if (window.Notification?.permission === 'default') return Promise.resolve(Notification.requestPermission()).catch(() => {}); } catch {}
-  return Promise.resolve();
 }
 
 function grafico(pontos, campo, vazio = 'Faça pelo menos 2 treinos para ver o gráfico.') {
@@ -547,18 +540,13 @@ const telas = {
   },
 
   progresso() {
-    const ts = estado.treinos, sem = porSemana(ts), N = window.Notification;
+    const ts = estado.treinos, sem = porSemana(ts);
     const nomes = [...new Set([...Object.keys(estado.recordes), ...exerciciosFeitos(ts)])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
     const nome = nomes.includes(tela.ex) ? tela.ex : nomes[0], rec = nome && estado.recordes[nome];
     const pts = nome ? historicoExercicio(ts, nome) : [];
-    const notif = !N ? '<p class="fraco">Para receber notificações de recordes, adicione o app à Tela de Início (Compartilhar › Adicionar à Tela de Início).</p>'
-      : N.permission === 'granted' ? '<p class="fraco">Notificações de recordes ativadas.</p>'
-      : N.permission === 'denied' ? '<p class="fraco">Notificações bloqueadas. Libere em Ajustes › Notificações › GDT.</p>'
-      : '<button class="secundario" data-acao="permitir">Ativar notificações de recordes</button>';
     return `
       <header class="topo-grande"><h1>Progresso</h1></header>
       ${relatorioSemana(tela.ini ?? inicioSemana(Date.now()))}
-      ${notif}
       <h2>Cardio por semana (min)</h2>${grafico(sem, 'cardio')}
       <h2>Volume por semana (kg)</h2>${grafico(sem, 'volume')}
       <h2>Repetições por semana</h2>${grafico(sem, 'reps')}
@@ -643,7 +631,6 @@ function abrirEditor(r) { rascunho = r; rascunhoOriginal = JSON.stringify(r); ir
 // Não sobrescreve um treino em andamento sem confirmação.
 function comecar(treino) {
   if (estado.atual && !confirm('Já existe um treino em andamento. Descartar e começar outro?')) return;
-  pedirPermissao();
   estado.atual = treino; salvar(); ir('treino');
 }
 
@@ -656,7 +643,6 @@ const acoes = {
   ver(b) { ir('ver', { i: +b.dataset.i }); },
   'grafico-campo'(b) { tela.campo = b.dataset.c; render(); },
   abrir(b) { ir('detalhe', { i: +b.dataset.i }); },
-  permitir() { pedirPermissao().then(render); },
 
   'menu-rotina'(b) {
     const d = `data-i="${b.dataset.i}"`;

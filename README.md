@@ -31,7 +31,7 @@ Tudo fica só no seu aparelho (`localStorage`); nada é enviado para servidor. S
 
 ## Limitações
 
-- Notificações e bip de descanso só funcionam com o app aberto.
+- Os avisos de recorde e o bip de descanso só funcionam com o app aberto.
 - Atualizações aparecem na segunda vez que o app é aberto.
 - Feito e testado principalmente para iPhone.
 
