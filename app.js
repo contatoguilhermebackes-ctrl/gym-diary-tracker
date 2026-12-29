@@ -249,10 +249,13 @@ function musculosSemana(ini) {
   const n = Object.fromEntries(divisaoMuscular({ exercicios }, info, estado.residuais).map(m => [m.musculo, m.series]));
   const max = Math.max(...GRUPOS.flatMap(([, ms]) => ms.map(([, m]) => n[m] || 0)));
   const cor = m => n[m] ? .2 + .8 * n[m] / max : 0;
-  return `<h2 class="secao">Séries por grupamento</h2>${corpoSvg(cor)}
+  const sexo = estado.boneco === 'F' ? 'F' : 'M';
+  return `<h2 class="secao">Séries por grupamento</h2>${corpoSvg(cor, sexo)}
     <div class="grupos">${GRUPOS.map(([titulo, ms]) => `<section><h2>${titulo}</h2>${ms.filter(([, m, seTreinado]) => n[m] || !seTreinado).map(([rot, m]) =>
       `<p class="${n[m] ? '' : 'fraco'}"><i style="--c:${cor(m).toFixed(2)}"></i>${rot}<b>${fmt(n[m] || 0)}</b></p>`).join('')}</section>`).join('')}</div>
-    <button class="bloco" data-acao="residuais" role="switch" aria-checked="${!!estado.residuais}">Contar séries residuais<span class="chave"></span></button>`;
+    <div class="opcoes-boneco"><button class="bloco" data-acao="residuais" role="switch" aria-checked="${!!estado.residuais}">Contar séries residuais<span class="chave"></span></button>
+      <div class="segmentos largo" role="group" aria-label="Boneco">${[['M', 'Masculino'], ['F', 'Feminino']].map(([v, t]) =>
+        `<button class="${sexo === v ? 'ativo' : ''}" data-acao="boneco" data-v="${v}" aria-pressed="${sexo === v}">${t}</button>`).join('')}</div></div>`;
 }
 const semanaDe = ini => porSemana(estado.treinos).find(s => s.data === ini) || semanaVazia(ini);
 function relatorioSemana(ini) {
@@ -845,6 +848,7 @@ const acoes = {
   },
 
   dia(b) { dia = somaDia(dia, +b.dataset.d); render(); },
+  boneco(b) { estado.boneco = b.dataset.v; salvar(); render(); },
   residuais() { estado.residuais = !estado.residuais; salvar(); render(); },
   graficos() { tela.graficos = !tela.graficos; render(); },
   semana(b) { // +8 dias cai na terça seguinte: volta para a segunda mesmo com horário de verão

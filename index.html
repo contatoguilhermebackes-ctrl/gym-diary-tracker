@@ -268,7 +268,8 @@
   .cardio-semana { padding: 14px 16px; margin: 12px 0; background: var(--card); border: 1px solid var(--linha); border-radius: 22px; }
   .cardio-semana p { margin: 0 0 8px; } .cardio-semana p:last-child { margin: 8px 0 0; } .cardio-semana b { font-size: 22px; font-weight: 800; }
   .corpo-musculos { display: block; width: 100%; max-width: 380px; margin: 8px auto 4px; }
-  .pele { fill: #1b1e27; } .musculo { fill: #343946; } .treinado { fill: #ff2d3d; }
+  .pele { fill: #20232d; } .detalhe { fill: #2b2f3b; } .musculo { fill: #3a404e; } .treinado { fill: #ff2d3d; } .cabelo { fill: #54433b; }
+  .fibras, .tracos { fill: none; stroke: rgba(0, 0, 0, .32); stroke-width: .7; stroke-linecap: round; } .tracos { stroke: rgba(255, 255, 255, .16); }
   .grupos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .grupos section { padding: 12px 14px; background: var(--card); border: 1px solid var(--linha); border-radius: 22px; } .grupos h2 { margin: 0 0 6px; }
   .grupos p { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 15px; } .grupos b { margin-left: auto; font-variant-numeric: tabular-nums; }
@@ -276,7 +277,9 @@
   .chave { position: relative; width: 48px; height: 28px; margin-left: auto; border-radius: 999px; background: #343946; }
   .chave::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; }
   [aria-checked=true] .chave { background: var(--ok); } [aria-checked=true] .chave::after { left: 23px; }
-  .grupos + .bloco { margin-top: 14px; } .recolher .i:last-child { margin-left: auto; background: none; color: var(--fraco); transition: transform .2s; }
+  .opcoes-boneco { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .opcoes-boneco > * { margin: 0; border: 1px solid var(--linha); min-height: 54px; } .opcoes-boneco .bloco { padding: 6px 10px 6px 16px; gap: 6px; font-size: 14px; line-height: 1.2; text-align: left; }
+  .opcoes-boneco .chave { flex: none; } .opcoes-boneco .segmentos { gap: 0; background: var(--card); } .opcoes-boneco .segmentos button { padding: 0; font-size: 13px; } .recolher .i:last-child { margin-left: auto; background: none; color: var(--fraco); transition: transform .2s; }
   .recolher[aria-expanded=true] .i:last-child { transform: rotate(180deg); }
   /* Dieta */
   .dia-nav { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 6px; } .dia-nav b { font-size: 17px; }
