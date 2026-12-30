@@ -70,6 +70,7 @@ const I = {
   prancheta: svg('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h4"/>'),
   voltar: svg('<path d="M15 5l-7 7 7 7"/>'),
   baixo: svg('<path d="M6 9l6 6 6-6"/>'),
+  lixeira: svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'),
   maca: svg('<path d="M12 8c-2-2-7-1.5-7 4 0 4 3 9 5 9 1 0 1.3-.6 2-.6s1 .6 2 .6c2 0 5-5 5-9 0-5.5-5-6-7-4zM12 8c0-2 1-4 3-5"/>'),
   lapis: svg('<path d="M4 20l1-4L16.5 4.5l3 3L8 19z"/>'),
   avancar: svg('<path d="M9 5l7 7-7 7"/>'),
@@ -626,7 +627,8 @@ function desenharCardio(fixo) {
   cardioEl.innerHTML = cardioAberto
     ? `<div class="veu" data-acao="cardio-min"><div class="folha cardio-painel" role="dialog" aria-label="Cardio" data-acao="nada" data-manter>
         <div class="cardio-topo"><button class="icone" data-acao="cardio-min" aria-label="Minimizar cardio">${I.baixo}</button>
-          <span class="cardio-tipo">${icoCardio(c.tipo)} ${esc(c.tipo)}</span><span></span></div>
+          <span class="cardio-tipo">${icoCardio(c.tipo)} ${esc(c.tipo)}</span>
+          <button class="icone perigo" data-acao="cardio-descartar" aria-label="Descartar cardio">${I.lixeira}</button></div>
         ${relogioCardio(ms)}
         <p class="fraco centro-txt">${estado.atual ? 'Conta junto com o tempo do treino.' : 'Fora do treino: vai para o histórico ao encerrar.'}</p>
         <button class="primario" data-acao="cardio-min">Minimizar</button>
@@ -817,6 +819,11 @@ const acoes = {
       notificar(`${c.tipo}: ${t} salvo no histórico`);
     }
     salvar(); desenharCardio(); render();
+  },
+  'cardio-descartar'() {
+    const c = estado.cardio;
+    if (!confirm(`Descartar ${c.tipo} (${tempo(Date.now() - c.inicio)})? Nada será salvo.`)) return;
+    estado.cardio = null; cardioAberto = false; salvar(); desenharCardio(); render();
   },
 
   concluir() {
